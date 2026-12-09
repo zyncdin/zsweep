@@ -18,8 +18,8 @@ Zero-custody, multi-token dust sweeper for **Base Mainnet (Chain ID 8453)**. Sca
 - **$0/Month Data & Hosting Stack**:
   - **Balances & Pricing**: On-chain Base Multicall3 (`mainnet.base.org`) over Superchain + CoinGecko Base token lists + DeFiLlama live USD prices (no API keys)
   - **Quotes & Calldata**: KyberSwap Base Aggregator v1 public API (no API key)
-  - **Hosting**: Vercel Hobby tier ($0/month)
-  - **Distribution**: Farcaster Mini App (`/.well-known/farcaster.json` + `fc:miniapp` embed)
+  - **Hosting**: Vercel Hobby tier ($0/month) at `zsweep.zyncdin.com`
+  - **Distribution**: Farcaster Mini App published by @zyncdin (`/.well-known/farcaster.json` + `fc:miniapp` embed)
 
 ---
 
@@ -98,15 +98,20 @@ bun run build
 
 ---
 
-## 4. Deploy to Vercel ($0/month) & Publish as a Farcaster Mini App
+## 4. Deploy to Vercel & Publish as a Farcaster Mini App (`zsweep.zyncdin.com`, by @zyncdin)
 
-1. Import the `web/` directory into a free Vercel project (Root Directory: `web`).
-2. Add environment variables in Vercel Project Settings:
-   - `NEXT_PUBLIC_SWEEPER_ADDRESS` — your deployed Base `DustSweeper.sol` address
-   - `NEXT_PUBLIC_APP_URL` — your production URL (e.g. `https://zsweep.vercel.app`)
-   - `NEXT_PUBLIC_BASE_RPC_URL` — `https://mainnet.base.org` (or your preferred Base RPC)
-3. Generate your domain manifest signature in Farcaster / Warpcast Developer Tools (`Domain Manifest Tool`) for your Vercel domain, then set:
+Published by **@zyncdin** (FID `3336586`) at **`https://zsweep.zyncdin.com`**. The Farcaster domain association is bound to that exact host, so a new association is required for it; `zyncd.in`'s does not carry over.
+
+1. **Vercel project**: import the repo with Root Directory `web` (commit `web/`, including `web/.zyncdin/packs/*.tgz`, first). Add the custom domain `zsweep.zyncdin.com` and create the DNS record Vercel shows (`CNAME zsweep → cname.vercel-dns.com`) at the `zyncdin.com` DNS provider.
+2. **Environment variables** (Vercel → Project Settings → Environment Variables, Production):
+   - `NEXT_PUBLIC_SWEEPER_ADDRESS` — deployed Base `DustSweeper.sol` address (step 2)
+   - `NEXT_PUBLIC_APP_URL` — `https://zsweep.zyncdin.com`
+   - `NEXT_PUBLIC_BASE_RPC_URL` — `https://mainnet.base.org` or a dedicated Base RPC (it is also used in the browser, so restrict any keyed URL to the domain)
+   - `BASE_BUILDER_ADDRESSES` — Base Build owner address(es), comma-separated (emits `baseBuilder.allowedAddresses` for Base App verification)
+3. **Sign the domain as @zyncdin**: in the Farcaster app logged in as @zyncdin → Settings → Developer → Domains (Manifest tool) → enter `zsweep.zyncdin.com` → copy the three values into:
    - `NEXT_PUBLIC_FARCASTER_HEADER`
-   - `NEXT_PUBLIC_FARCASTER_PAYLOAD`
+   - `NEXT_PUBLIC_FARCASTER_PAYLOAD` (must decode to `{"domain":"zsweep.zyncdin.com"}`)
    - `NEXT_PUBLIC_FARCASTER_SIGNATURE`
-4. Redeploy and verify `https://<your-domain>/.well-known/farcaster.json` returns your signed `accountAssociation` alongside the `miniapp` config. Share your URL in a Farcaster cast to render the native Mini App launch embed (`fc:miniapp`).
+4. **Redeploy and verify** `https://zsweep.zyncdin.com/.well-known/farcaster.json` returns `accountAssociation`, `miniapp` and `baseBuilder`; then check the embed in the Farcaster developer preview tool and cast the URL to render the `fc:miniapp` launch embed.
+
+**App assets**: the icon is the static, alpha-free `web/public/icon-1024.png` (1024×1024, required by Farcaster); the splash is `/api/splash` (200×200 on `#120f1d`). After changing the artwork in `src/lib/brand-art.tsx`, run the app and regenerate the icon with `pwsh scripts/generate-icon.ps1`.

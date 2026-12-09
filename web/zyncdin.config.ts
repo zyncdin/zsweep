@@ -1,9 +1,8 @@
 import { defineBlueprint } from '@zyncdin/blueprint'
 
-const APP_ORIGIN = (process.env.NEXT_PUBLIC_APP_URL?.trim() || 'https://zsweep.vercel.app').replace(
-  /\/+$/,
-  '',
-)
+const APP_ORIGIN = (
+  process.env.NEXT_PUBLIC_APP_URL?.trim() || 'https://zsweep.zyncdin.com'
+).replace(/\/+$/, '')
 
 export default defineBlueprint({
   id: 'dust-sweeper',
@@ -21,8 +20,8 @@ export default defineBlueprint({
   hostManifest: {
     farcaster: {
       homeUrl: `${APP_ORIGIN}/`,
-      iconUrl: `${APP_ORIGIN}/api/icon`,
-      splashImageUrl: `${APP_ORIGIN}/api/icon`,
+      iconUrl: `${APP_ORIGIN}/icon-1024.png`,
+      splashImageUrl: `${APP_ORIGIN}/api/splash`,
       splashBackgroundColor: '#120f1d',
     },
   },
@@ -39,6 +38,6 @@ export default defineBlueprint({
   publish: {
     instantHost: { enabled: true, slug: 'dust-sweeper' },
     deployTargets: ['vercel', 'cloudflare-pages'],
-    defaultTarget: 'cloudflare-pages',
+    defaultTarget: 'vercel',
   },
 })

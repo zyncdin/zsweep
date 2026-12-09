@@ -26,6 +26,18 @@ function readAccountAssociation() {
   return isFarcasterJfsEnvelope(candidate) ? candidate : undefined
 }
 
+/** Base Build owner address(es) for Base App verification (`baseBuilder.allowedAddresses`). */
+function readBaseBuilderAddresses(): string[] {
+  return (
+    process.env.BASE_BUILDER_ADDRESSES ??
+    process.env.NEXT_PUBLIC_BASE_BUILDER_ADDRESSES ??
+    ''
+  )
+    .split(',')
+    .map((addr) => addr.trim())
+    .filter((addr) => addr.length > 0)
+}
+
 export async function GET(): Promise<Response> {
   const accountAssociation = readAccountAssociation()
   const baseAppExtras = buildBaseAppManifestExtras({
@@ -33,11 +45,12 @@ export async function GET(): Promise<Response> {
     primaryCategory: 'finance',
     tags: ['base', 'defi', 'sweeper', 'dust', 'swap'],
     subtitle: '1-Tap Base Dust Sweeper',
-    tagline: 'Clean your Base wallet in one tap',
-    ogTitle: 'zSweep — 1-Tap Base Dust Sweeper',
+    tagline: 'One-tap Base wallet cleanup',
+    ogTitle: 'zSweep: Base Dust Sweeper',
     ogDescription:
       'Sweep up to 15 Base ERC-20 dust tokens into ETH or USDC in one tap. Immutable zero-custody contract.',
     ogImageUrl: `${APP_URL}/api/og`,
+    allowedAddresses: readBaseBuilderAddresses(),
   })
 
   const handler = createFarcasterManifestHandler({
@@ -45,10 +58,10 @@ export async function GET(): Promise<Response> {
     version: '1',
     name: 'zSweep',
     homeUrl: APP_URL,
-    iconUrl: `${APP_URL}/api/icon`,
+    iconUrl: `${APP_URL}/icon-1024.png`,
     imageUrl: `${APP_URL}/api/og`,
     buttonTitle: 'Sweep Base Dust',
-    splashImageUrl: `${APP_URL}/api/icon`,
+    splashImageUrl: `${APP_URL}/api/splash`,
     splashBackgroundColor: '#120f1d',
     subtitle: '1-Tap Base Dust Sweeper',
     description:
@@ -56,8 +69,8 @@ export async function GET(): Promise<Response> {
     primaryCategory: 'finance',
     tags: ['base', 'defi', 'sweeper', 'dust', 'swap'],
     heroImageUrl: `${APP_URL}/api/og`,
-    tagline: 'Clean your Base wallet in one tap',
-    ogTitle: 'zSweep — 1-Tap Base Dust Sweeper',
+    tagline: 'One-tap Base wallet cleanup',
+    ogTitle: 'zSweep: Base Dust Sweeper',
     ogDescription:
       'Sweep up to 15 Base ERC-20 dust tokens into ETH or USDC in one tap. Immutable zero-custody contract.',
     ogImageUrl: `${APP_URL}/api/og`,

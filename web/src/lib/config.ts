@@ -30,7 +30,7 @@ export const BASE_RPC_URL =
   process.env.NEXT_PUBLIC_BASE_RPC_URL?.trim() || 'https://mainnet.base.org'
 
 export const APP_URL = (
-  process.env.NEXT_PUBLIC_APP_URL?.trim() || 'https://zsweep.vercel.app'
+  process.env.NEXT_PUBLIC_APP_URL?.trim() || 'https://zsweep.zyncdin.com'
 ).replace(/\/+$/, '')
 
 export const V4_LIMIT_HOOK_URL = process.env.NEXT_PUBLIC_V4_LIMIT_HOOK_URL?.trim() || ''

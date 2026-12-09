@@ -26,8 +26,8 @@ const embed = buildFarcasterEmbedMetadata({
   url: APP_URL,
   imageUrl: `${APP_URL}/api/og`,
   buttonTitle: 'Sweep Base Dust',
-  splashImageUrl: `${APP_URL}/api/icon`,
-  splashBackgroundColor: '#090b10',
+  splashImageUrl: `${APP_URL}/api/splash`,
+  splashBackgroundColor: '#120f1d',
 })
 
 export const metadata: Metadata = {
@@ -49,7 +49,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#090b10',
+  themeColor: '#120f1d',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
