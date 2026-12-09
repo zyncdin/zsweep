@@ -13,7 +13,8 @@ Zero-custody, multi-token dust sweeper for **Base Mainnet (Chain ID 8453)**. Sca
 - **Skip-On-Fail & Instant Refund**: Honeypots, paused tokens, malformed tokens, or broken quotes never brick a batch. Each swap runs in an isolated self-call that must deliver at least its `minAmountOut`; otherwise it is fully rolled back (router allowance included) and the input is refunded straight to `msg.sender`.
 - **Zero Custody ($0 At Rest)**: The contract holds no user deposits or TVL between transactions (`nonReentrant`, full output settlement + optional WETH unwrap to native ETH).
 - **Transparent Immutable Fee**: Default `1.50%` (`150` bps), hard-capped in bytecode at `5.00%` (`MAX_FEE_BPS = 500`), deducted only from realized output and paid in the output token (WETH for native-ETH payouts). If the fee recipient cannot receive it, the fee is waived rather than blocking the user.
-- **Verified Calldata**: `/api/quote` decodes every KyberSwap route and rejects it unless it swaps exactly the requested token/amount, delivers to the sweeper, and carries no extra fee receivers.
+- **Verified Calldata**: `/api/quote` decodes every KyberSwap route and rejects it unless it swaps exactly the requested token/amount, delivers to the sweeper, and carries no extra fee receivers. Each route is also cross-checked against independent DeFiLlama prices, and the protocol fee is read from the deployed contract.
+- **Bounded Gas**: Direct token calls are capped at `300k` gas and each isolated swap step at `2M`, so a gas-burning token or route is skipped instead of starving the batch.
 - **$0/Month Data & Hosting Stack**:
   - **Balances & Pricing**: On-chain Base Multicall3 (`mainnet.base.org`) over Superchain + CoinGecko Base token lists + DeFiLlama live USD prices (no API keys)
   - **Quotes & Calldata**: KyberSwap Base Aggregator v1 public API (no API key)
@@ -37,7 +38,17 @@ cd contracts
 forge test -vv
 ```
 
-Runs 22 unit tests: exact fee splits, native ETH unwrapping (fee paid in WETH), honeypot skip-and-refund, per-order `minAmountOut` rollback, slippage protection, all-fail revert, Permit2 batch transfers (duplicate / `tokenOut`-as-input rejection), constructor bounds, zero residual contract balance, and adversarial tokens/routers (malformed return data, lying balances, return-data bombs, output skimming, fee-bypass routes, blocked fee recipients, failed refunds).
+Runs 26 unit tests: exact fee splits, native ETH unwrapping (fee paid in WETH), honeypot skip-and-refund, per-order `minAmountOut` rollback, slippage protection, all-fail revert, Permit2 batch transfers (duplicate / `tokenOut`-as-input rejection), constructor bounds, zero residual contract balance, and adversarial tokens/routers (malformed return data, lying balances, return-data bombs, gas-burning tokens and routes, output skimming, fee-bypass routes, blocked fee recipients, failed refunds).
+
+### Base Mainnet Fork Test (live KyberSwap calldata)
+
+```bash
+cd contracts
+# PowerShell: $env:FOUNDRY_PROFILE="fork"; $env:BASE_FORK_RPC_URL="https://mainnet.base.org"
+FOUNDRY_PROFILE=fork BASE_FORK_RPC_URL=https://mainnet.base.org forge test --match-contract BaseFork -vv
+```
+
+Deploys `DustSweeper` on a Base fork and sweeps WETH → USDC → native ETH through the real KyberSwap `MetaAggregationRouterV2`, using calldata fetched live by `script/kyber-route.ts` (`vm.ffi`, enabled only in the `fork` profile; requires `bun`). Skipped automatically when `BASE_FORK_RPC_URL` is unset.
 
 ---
 

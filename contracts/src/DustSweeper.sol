@@ -15,6 +15,12 @@ import {IPermit2} from "./interfaces/IPermit2.sol";
 contract DustSweeper {
     uint16 public constant MAX_FEE_BPS = 500; // Hard ceiling: 5.00%
     uint16 public constant BPS_DENOMINATOR = 10_000;
+    /// @dev Gas forwarded to any direct ERC-20 call (balanceOf/approve/transfer/transferFrom).
+    ///      Bounds gas-burning tokens; generous enough for tokens with transfer hooks.
+    uint256 public constant TOKEN_CALL_GAS = 300_000;
+    /// @dev Gas forwarded to each isolated swap step (approve + router call + checks), so one
+    ///      gas-burning token or route cannot starve the rest of the batch.
+    uint256 public constant SWAP_STEP_GAS = 2_000_000;
 
     address public immutable ROUTER;
     address public immutable WETH;
@@ -330,7 +336,7 @@ contract DustSweeper {
         uint256 minOut,
         bytes calldata swapData
     ) internal returns (bool ok) {
-        try this.swapStep(tokenIn, received, tokenOut, minOut, swapData) returns (uint256) {
+        try this.swapStep{gas: SWAP_STEP_GAS}(tokenIn, received, tokenOut, minOut, swapData) returns (uint256) {
             ok = true;
         } catch {
             ok = false;
@@ -421,7 +427,7 @@ contract DustSweeper {
         if (token.code.length == 0) return 0;
         bytes memory data = abi.encodeWithSelector(IERC20.balanceOf.selector, address(this));
         assembly ("memory-safe") {
-            let ok := staticcall(gas(), token, add(data, 0x20), mload(data), 0, 0x20)
+            let ok := staticcall(TOKEN_CALL_GAS, token, add(data, 0x20), mload(data), 0, 0x20)
             if and(ok, gt(returndatasize(), 0x1f)) {
                 bal := mload(0)
             }
@@ -430,11 +436,11 @@ contract DustSweeper {
 
     /// @dev Never reverts. Success requires code at `token`, a non-reverting call and either empty return
     ///      data (non-standard tokens like USDT) or a first return word exactly equal to 1.
-    ///      Copies at most 32 bytes of return data.
+    ///      Copies at most 32 bytes of return data and forwards at most `TOKEN_CALL_GAS`.
     function _callOptionalBool(address token, bytes memory data) internal returns (bool success) {
         if (token.code.length == 0) return false;
         assembly ("memory-safe") {
-            let ok := call(gas(), token, 0, add(data, 0x20), mload(data), 0, 0x20)
+            let ok := call(TOKEN_CALL_GAS, token, 0, add(data, 0x20), mload(data), 0, 0x20)
             if ok {
                 switch returndatasize()
                 case 0 {

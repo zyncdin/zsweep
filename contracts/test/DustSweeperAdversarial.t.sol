@@ -102,17 +102,47 @@ contract AdversarialRouter {
         revert("nope");
     }
 
-    /// Succeeds but returns 1 MB of return data.
-    function returnBomb(address tokenIn, address tokenOut, uint256 amountIn, uint256 amountOut) external {
+    /// Succeeds but returns `size` bytes of return data.
+    function returnBomb(address tokenIn, address tokenOut, uint256 amountIn, uint256 amountOut, uint256 size)
+        external
+    {
         require(IERC20(tokenIn).transferFrom(msg.sender, address(this), amountIn), "in");
         require(IERC20(tokenOut).transfer(msg.sender, amountOut), "out");
         assembly {
-            return(0, 1000000)
+            return(0, size)
         }
     }
 }
 
 contract NoReceive {}
+
+/// Burns all forwarded gas in `approve` (direct token call) or in `transferFrom` when pulled by `burnFor`.
+contract GasBurnerToken is MockERC20 {
+    bool public burnOnApprove;
+    address public burnFor;
+
+    constructor(bool onApprove, address spender) MockERC20("BURN", 18) {
+        burnOnApprove = onApprove;
+        burnFor = spender;
+    }
+
+    function approve(address spender, uint256 amount) external override returns (bool) {
+        if (burnOnApprove) {
+            while (true) {}
+        }
+        allowance[msg.sender][spender] = amount;
+        return true;
+    }
+
+    function transferFrom(address from, address to, uint256 amount) external override returns (bool) {
+        if (msg.sender == burnFor) {
+            while (true) {}
+        }
+        balanceOf[from] -= amount;
+        balanceOf[to] += amount;
+        return true;
+    }
+}
 
 contract DustSweeperAdversarialTest {
     VmCheats private constant vm = VmCheats(address(uint160(uint256(keccak256("hevm cheat code")))));
@@ -249,19 +279,38 @@ contract DustSweeperAdversarialTest {
         require(netOut == 9_850_000, "honest order missing");
     }
 
-    function test_ReturnDataBombFromRouterIsIgnored() public {
-        vm.startPrank(USER);
-        dustA.approve(address(sweeper), 100e18);
-        DustSweeper.SwapOrder[] memory o = new DustSweeper.SwapOrder[](1);
-        o[0] = _order(
+    function _returnBombOrder(uint256 size) internal view returns (DustSweeper.SwapOrder memory) {
+        return _order(
             address(dustA),
             100e18,
             10e6,
-            abi.encodeWithSelector(AdversarialRouter.returnBomb.selector, address(dustA), address(usdc), 100e18, 10e6)
+            abi.encodeWithSelector(
+                AdversarialRouter.returnBomb.selector, address(dustA), address(usdc), 100e18, 10e6, size
+            )
         );
+    }
+
+    function test_LargeRouterReturnDataIsNotCopied() public {
+        vm.startPrank(USER);
+        dustA.approve(address(sweeper), 100e18);
+        DustSweeper.SwapOrder[] memory o = new DustSweeper.SwapOrder[](1);
+        o[0] = _returnBombOrder(300_000);
         (uint256 netOut,) = sweeper.sweepBatch(o, address(usdc), 0, false);
         vm.stopPrank();
-        require(netOut == 9_850_000, "bomb route failed");
+        require(netOut == 9_850_000, "large-return route failed");
+    }
+
+    function test_RouteExceedingSwapGasBudgetIsSkippedAndRefunded() public {
+        vm.startPrank(USER);
+        dustA.approve(address(sweeper), 100e18);
+        dustB.approve(address(sweeper), 1000e18);
+        DustSweeper.SwapOrder[] memory o = new DustSweeper.SwapOrder[](2);
+        o[0] = _returnBombOrder(1_000_000); // memory expansion alone exceeds SWAP_STEP_GAS
+        o[1] = _order(address(dustB), 1000e18, 0, _swap(address(dustB), address(usdc), 1000e18, 20e6));
+        (uint256 netOut,) = sweeper.sweepBatch(o, address(usdc), 0, false);
+        vm.stopPrank();
+        require(netOut == 19_700_000, "honest order missing");
+        require(dustA.balanceOf(USER) == 100e18, "gas-heavy route input not refunded");
     }
 
     function test_Permit2RejectsTokenOutAsInput() public {
@@ -361,6 +410,42 @@ contract DustSweeperAdversarialTest {
         emit RefundFailed(USER, address(blk), 7e18);
         sweeper.sweepBatch(o, address(usdc), 0, false);
         vm.stopPrank();
+    }
+
+    function _sweepWithGasBurner(GasBurnerToken burner) internal {
+        burner.mint(USER, 5e18);
+        vm.startPrank(USER);
+        dustA.approve(address(sweeper), 100e18);
+        DustSweeper.SwapOrder[] memory o = new DustSweeper.SwapOrder[](2);
+        o[0] = _order(address(burner), 5e18, 0, _swap(address(burner), address(usdc), 5e18, 1e6));
+        o[1] = _order(address(dustA), 100e18, 10e6, _swap(address(dustA), address(usdc), 100e18, 10e6));
+        (bool ok, bytes memory ret) = address(sweeper).call{gas: 8_000_000}(
+            abi.encodeWithSelector(DustSweeper.sweepBatch.selector, o, address(usdc), uint256(0), false)
+        );
+        vm.stopPrank();
+        require(ok, "batch starved by gas burner");
+        (uint256 netOut,) = abi.decode(ret, (uint256, uint256));
+        require(netOut == 9_850_000, "honest order missing");
+    }
+
+    function test_GasBurningTokenCallCannotStarveBatch() public {
+        GasBurnerToken burner = new GasBurnerToken(false, address(sweeper));
+        _sweepWithGasBurner(burner);
+        require(burner.balanceOf(USER) == 5e18, "burner tokens not left with user");
+    }
+
+    function test_GasBurningRouteCannotStarveBatch() public {
+        GasBurnerToken burner = new GasBurnerToken(false, address(router));
+        vm.startPrank(USER);
+        burner.approve(address(sweeper), 5e18);
+        vm.stopPrank();
+        _sweepWithGasBurner(burner);
+        require(burner.balanceOf(USER) == 5e18, "burner tokens not refunded");
+    }
+
+    function test_GasBurningApproveCannotStarveBatch() public {
+        GasBurnerToken burner = new GasBurnerToken(true, address(0));
+        _sweepWithGasBurner(burner);
     }
 
     function test_SwapStepIsOnlyCallableBySelf() public {
