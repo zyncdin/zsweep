@@ -1,0 +1,15 @@
+contracts/out
+contracts/cache
+contracts/broadcast
+web/node_modules
+web/.next
+web/out
+.env
+.env.local
+.env*.local
+*.log
+
+# facet:start
+# Facet local index cache & transaction state
+.facet/
+# facet:end
