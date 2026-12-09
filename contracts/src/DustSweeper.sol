@@ -262,6 +262,7 @@ contract DustSweeper {
             order.tokenIn == tokenOut ||
             order.swapData.length == 0
         ) {
+            emit TokenSkipped(msg.sender, order.tokenIn, 0);
             return false;
         }
 
@@ -278,8 +279,9 @@ contract DustSweeper {
 
         if (received == 0) {
             // Pull reported success but no balance increase is observable (lying or broken balanceOf):
-            // best-effort return of the nominal amount so nothing is stranded.
-            _skipAndRefund(order.tokenIn, order.amountIn);
+            // best-effort nominal refund only when pre-pull balance was 0 so pre-existing stranded
+            // balances cannot be drawn down by a 0-delta token.
+            _skipAndRefund(order.tokenIn, inBeforePull == 0 ? order.amountIn : 0);
             return false;
         }
 
@@ -301,7 +303,9 @@ contract DustSweeper {
         address tokenOut
     ) internal returns (bool) {
         if (received == 0) {
-            emit TokenSkipped(msg.sender, order.tokenIn, 0);
+            // Permit2 pull succeeded; if balanceOf returned 0 before and after (broken/lying balanceOf),
+            // attempt a best-effort nominal refund without drawing down any pre-existing balance.
+            _skipAndRefund(order.tokenIn, preBal == 0 ? order.amountIn : 0);
             return false;
         }
         if (order.swapData.length == 0) {
@@ -367,7 +371,9 @@ contract DustSweeper {
     ) internal returns (uint256 netOut, uint256 feeAmount) {
         require(succeededCount > 0, "AllSwapsFailed");
 
-        uint256 totalOut = IERC20(tokenOut).balanceOf(address(this)) - outBefore;
+        uint256 outAfter = IERC20(tokenOut).balanceOf(address(this));
+        require(outAfter > outBefore, "InsufficientOutput");
+        uint256 totalOut = outAfter - outBefore;
         feeAmount = (totalOut * FEE_BPS) / BPS_DENOMINATOR;
         netOut = totalOut - feeAmount;
         require(netOut >= minTotalOut, "SlippageExceeded");

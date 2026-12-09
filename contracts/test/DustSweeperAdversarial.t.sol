@@ -144,6 +144,53 @@ contract GasBurnerToken is MockERC20 {
     }
 }
 
+/// balanceOf always reverts while transfers still move internal balances.
+contract BrokenBalanceOfToken {
+    mapping(address => uint256) public internalBal;
+    mapping(address => mapping(address => uint256)) public allowance;
+
+    function mint(address to, uint256 amount) external {
+        internalBal[to] += amount;
+    }
+
+    function balanceOf(address) external pure returns (uint256) {
+        revert("BrokenBalanceOf");
+    }
+
+    function approve(address spender, uint256 amount) external returns (bool) {
+        allowance[msg.sender][spender] = amount;
+        return true;
+    }
+
+    function transfer(address to, uint256 amount) external returns (bool) {
+        require(internalBal[msg.sender] >= amount, "BalLow");
+        internalBal[msg.sender] -= amount;
+        internalBal[to] += amount;
+        return true;
+    }
+
+    function transferFrom(address from, address to, uint256 amount) external returns (bool) {
+        require(internalBal[from] >= amount, "BalLow");
+        uint256 allowed = allowance[from][msg.sender];
+        require(allowed >= amount, "AllowLow");
+        if (allowed != type(uint256).max) {
+            allowance[from][msg.sender] = allowed - amount;
+        }
+        internalBal[from] -= amount;
+        internalBal[to] += amount;
+        return true;
+    }
+}
+
+/// transferFrom succeeds as a 0-delta no-op (e.g., 100% fee / rounding-to-zero).
+contract ZeroDeltaPullToken is MockERC20 {
+    constructor() MockERC20("ZERO", 18) {}
+
+    function transferFrom(address, address, uint256) external pure override returns (bool) {
+        return true;
+    }
+}
+
 contract DustSweeperAdversarialTest {
     VmCheats private constant vm = VmCheats(address(uint160(uint256(keccak256("hevm cheat code")))));
 
@@ -446,6 +493,49 @@ contract DustSweeperAdversarialTest {
     function test_GasBurningApproveCannotStarveBatch() public {
         GasBurnerToken burner = new GasBurnerToken(true, address(0));
         _sweepWithGasBurner(burner);
+    }
+
+    function test_Permit2BrokenBalanceOfTokenIsRefunded() public {
+        BrokenBalanceOfToken broken = new BrokenBalanceOfToken();
+        broken.mint(USER, 42e18);
+
+        vm.startPrank(USER);
+        broken.approve(address(permit2), type(uint256).max);
+        dustA.approve(address(permit2), type(uint256).max);
+
+        IPermit2.TokenPermissions[] memory p = new IPermit2.TokenPermissions[](2);
+        p[0] = IPermit2.TokenPermissions(address(broken), 42e18);
+        p[1] = IPermit2.TokenPermissions(address(dustA), 100e18);
+        IPermit2.PermitBatchTransferFrom memory permit =
+            IPermit2.PermitBatchTransferFrom(p, 7, block.timestamp + 60);
+
+        DustSweeper.SwapOrder[] memory o = new DustSweeper.SwapOrder[](2);
+        o[0] = _order(address(broken), 42e18, 1e6, _swap(address(broken), address(usdc), 42e18, 1e6));
+        o[1] = _order(address(dustA), 100e18, 10e6, _swap(address(dustA), address(usdc), 100e18, 10e6));
+
+        (uint256 netOut,) = sweeper.sweepWithPermit2(permit, hex"", o, address(usdc), 0, false);
+        vm.stopPrank();
+
+        require(netOut == 9_850_000, "honest order missing");
+        require(broken.internalBal(USER) == 42e18, "broken token stranded");
+        require(broken.internalBal(address(sweeper)) == 0, "sweeper still holds broken token");
+    }
+
+    function test_ZeroDeltaPullDoesNotDrainPreExistingBalance() public {
+        ZeroDeltaPullToken zeroDelta = new ZeroDeltaPullToken();
+        // Simulate pre-existing stranded balance in the sweeper contract.
+        zeroDelta.mint(address(sweeper), 50e18);
+
+        vm.startPrank(USER);
+        dustA.approve(address(sweeper), 100e18);
+        DustSweeper.SwapOrder[] memory o = new DustSweeper.SwapOrder[](2);
+        o[0] = _order(address(zeroDelta), 50e18, 0, hex"01");
+        o[1] = _order(address(dustA), 100e18, 10e6, _swap(address(dustA), address(usdc), 100e18, 10e6));
+        sweeper.sweepBatch(o, address(usdc), 0, false);
+        vm.stopPrank();
+
+        require(zeroDelta.balanceOf(USER) == 0, "pre-existing balance drained");
+        require(zeroDelta.balanceOf(address(sweeper)) == 50e18, "pre-existing balance altered");
     }
 
     function test_SwapStepIsOnlyCallableBySelf() public {

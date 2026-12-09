@@ -24,7 +24,9 @@ contract DeployBase {
 
     function run() external returns (DustSweeper deployed) {
         address feeRecipient = vm.envAddress("FEE_RECIPIENT");
-        uint16 feeBps = uint16(vm.envOr("FEE_BPS", uint256(150))); // default 1.50%
+        uint256 rawFeeBps = vm.envOr("FEE_BPS", uint256(150)); // default 1.50%
+        require(rawFeeBps <= 500, "FeeTooHigh");
+        uint16 feeBps = uint16(rawFeeBps);
 
         vm.startBroadcast();
         deployed = new DustSweeper(
