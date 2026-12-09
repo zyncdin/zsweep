@@ -60,7 +60,7 @@ export async function GET(): Promise<Response> {
     homeUrl: APP_URL,
     iconUrl: `${APP_URL}/icon-1024.png`,
     imageUrl: `${APP_URL}/api/og`,
-    buttonTitle: 'Sweep Base Dust',
+    buttonTitle: 'Sweep your dust',
     splashImageUrl: `${APP_URL}/api/splash`,
     splashBackgroundColor: '#120f1d',
     subtitle: '1-Tap Base Dust Sweeper',

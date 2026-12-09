@@ -1,7 +1,27 @@
 import type { Address, Hex } from 'viem'
 
 export type OutputAsset = 'ETH' | 'USDC'
-export type DustThreshold = 5 | 25 | 50 | null
+export type DustThreshold = 5 | 10 | 25 | 50 | null
+
+export interface SweepReceiptSummary {
+  count: number
+  skippedCount: number
+  amountLabel: string
+  amountRaw: number
+  usdLabel: string
+  usdValue: number
+  asset: OutputAsset
+  durationSec: number
+  txHash: `0x${string}` | null
+  tokenSymbols: string[]
+  tokenIcons: Array<{ symbol: string; iconUrl: string | null }>
+}
+
+export interface SweepStatsResponse {
+  deployed: boolean
+  todayCount: number
+  topPct: number | null
+}
 
 export interface TokenBalance {
   address: Address

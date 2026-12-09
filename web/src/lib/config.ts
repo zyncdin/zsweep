@@ -33,7 +33,17 @@ export const APP_URL = (
   process.env.NEXT_PUBLIC_APP_URL?.trim() || 'https://zsweep.zyncdin.com'
 ).replace(/\/+$/, '')
 
-export const V4_LIMIT_HOOK_URL = process.env.NEXT_PUBLIC_V4_LIMIT_HOOK_URL?.trim() || ''
+export const ZLIMIT_DEFAULT_URL = 'https://zlimit.zyncdin.com'
+
+const rawZLimitUrl = process.env.NEXT_PUBLIC_V4_LIMIT_HOOK_URL?.trim()
+export const V4_LIMIT_HOOK_URL =
+  rawZLimitUrl === 'off' || rawZLimitUrl === 'false'
+    ? ''
+    : (rawZLimitUrl || ZLIMIT_DEFAULT_URL).replace(/\/+$/, '')
+
+export const ZLIMIT_URL = V4_LIMIT_HOOK_URL
+
+export const DEFAULT_DUST_THRESHOLD = 10 as const
 
 export function getOutputTokenMeta(asset: 'ETH' | 'USDC') {
   if (asset === 'ETH') {

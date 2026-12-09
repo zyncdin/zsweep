@@ -1,11 +1,18 @@
 import { getLocaleDirection } from '@zyncdin/i18n'
 import { buildFarcasterEmbedMetadata } from '@zyncdin/surface-farcaster'
 import type { Metadata, Viewport } from 'next'
-import { JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google'
+import { Bricolage_Grotesque, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google'
 import type { ReactNode } from 'react'
 import { Providers } from '@/components/Providers'
 import { APP_URL } from '@/lib/config'
 import './globals.css'
+
+const bricolage = Bricolage_Grotesque({
+  subsets: ['latin'],
+  weight: ['500', '700', '800'],
+  variable: '--font-bricolage',
+  display: 'swap',
+})
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
@@ -25,7 +32,7 @@ const embed = buildFarcasterEmbedMetadata({
   appName: 'zSweep',
   url: APP_URL,
   imageUrl: `${APP_URL}/api/og`,
-  buttonTitle: 'Sweep Base Dust',
+  buttonTitle: 'Sweep your dust',
   splashImageUrl: `${APP_URL}/api/splash`,
   splashBackgroundColor: '#120f1d',
 })
@@ -64,7 +71,7 @@ export default function RootLayout({
     <html
       lang="en"
       dir={getLocaleDirection('en')}
-      className={`${jakarta.variable} ${jetbrains.variable} dark`}
+      className={`${bricolage.variable} ${jakarta.variable} ${jetbrains.variable} dark`}
     >
       <body className="min-h-dvh bg-background text-foreground antialiased">
         <Providers>{children}</Providers>

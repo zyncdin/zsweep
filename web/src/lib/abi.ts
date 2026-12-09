@@ -92,6 +92,28 @@ export const DUST_SWEEPER_ABI = [
     inputs: [],
     outputs: [{ name: '', type: 'address' }],
   },
+  {
+    type: 'event',
+    name: 'Swept',
+    inputs: [
+      { name: 'user', type: 'address', indexed: true },
+      { name: 'tokenOut', type: 'address', indexed: true },
+      { name: 'succeededCount', type: 'uint256', indexed: false },
+      { name: 'skippedCount', type: 'uint256', indexed: false },
+      { name: 'netOut', type: 'uint256', indexed: false },
+      { name: 'feeAmount', type: 'uint256', indexed: false },
+      { name: 'unwrappedToNative', type: 'bool', indexed: false },
+    ],
+  },
+  {
+    type: 'event',
+    name: 'TokenSkipped',
+    inputs: [
+      { name: 'user', type: 'address', indexed: true },
+      { name: 'tokenIn', type: 'address', indexed: true },
+      { name: 'refundedAmount', type: 'uint256', indexed: false },
+    ],
+  },
 ] as const
 
 export const ERC20_ABI = [
