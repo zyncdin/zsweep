@@ -1,23 +1,14 @@
 'use client'
 
-import { SafeArea } from '@zyncdin/ui'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Button } from '@zyncdin/ui'
+import { CheckCircle2, Layers, Plus, RefreshCw } from 'lucide-react'
 import type { Address } from 'viem'
-import { FarcasterArchGlyph, SparkleGlyph } from './BrandGlyphs'
-import { UserBar } from './UserBar'
-import { ZLimitPromo } from './ZLimitPromo'
-
-const ORB_SPARKLES = [
-  { left: '6%', top: '12%', size: 14, delay: '0s' },
-  { left: '86%', top: '8%', size: 11, delay: '-0.8s' },
-  { left: '90%', top: '72%', size: 16, delay: '-1.4s' },
-  { left: '2%', top: '78%', size: 10, delay: '-0.4s' },
-] as const
+import { shortenAddress } from '@/lib/format'
+import { FarcasterArchGlyph } from './BrandGlyphs'
 
 export interface CleanScreenProps {
   address: Address
   username: string | null
-  pfpUrl: string | null
   isPreview: boolean
   isMiniApp: boolean
   isAddedMiniApp: boolean
@@ -28,14 +19,11 @@ export interface CleanScreenProps {
   onRescan: () => void
   onAddMiniApp: () => void
   onCast: () => void
-  onExitPreview: () => void
-  onOpenSettings: () => void
 }
 
 export function CleanScreen({
   address,
   username,
-  pfpUrl,
   isPreview,
   isMiniApp,
   isAddedMiniApp,
@@ -46,99 +34,107 @@ export function CleanScreen({
   onRescan,
   onAddMiniApp,
   onCast,
-  onExitPreview,
-  onOpenSettings,
 }: CleanScreenProps) {
+  const accountLabel = !isPreview && username ? `@${username}` : shortenAddress(address, 4)
+
   return (
-    <div className="flex min-h-dvh flex-1 flex-col">
-      <SafeArea edges={['top', 'start', 'end']} className="flex flex-1 flex-col">
-        <div className="flex flex-1 flex-col items-center px-5 pt-4 pb-24 text-center">
-          <UserBar
-            address={address}
-            username={username}
-            pfpUrl={pfpUrl}
-            isPreview={isPreview}
-            onExitPreview={onExitPreview}
-            onOpenSettings={onOpenSettings}
-          />
-
-          <div className="zs-clean-orb relative mt-12 mb-5 flex h-[132px] w-[132px] items-center justify-center rounded-full">
-            {ORB_SPARKLES.map((sp) => (
-              <span
-                key={`${sp.left}-${sp.top}`}
-                aria-hidden="true"
-                style={{ left: sp.left, top: sp.top, animationDelay: sp.delay }}
-                className="zs-twinkle absolute text-[#e0f2fe]"
-              >
-                <SparkleGlyph size={sp.size} />
-              </span>
-            ))}
-            <SparkleGlyph size={48} className="text-[#e0f2fe]" />
+    <section aria-labelledby="clean-heading" className="vault-panel rounded-2xl">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border px-4 py-3.5 sm:px-6 sm:py-5">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-success/30 bg-success-soft text-success-soft-foreground">
+            <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
           </div>
-
-          <h1 className="zs-display text-[30px] font-extrabold leading-[1.1] tracking-[-0.03em] text-[#eef1f7]">
-            All clean.
-          </h1>
-          <p className="mt-2 text-[14.5px] text-[#8b93a7]">
-            {hiddenAboveFilterCount > 0 ? 'No dust under $10.' : 'No dust on Base.'}
-          </p>
-
-          {hiddenAboveFilterCount > 0 && (
-            <button
-              type="button"
-              onClick={onShowAllTokens}
-              className="mt-3 cursor-pointer rounded-full border border-[#67e8f9]/30 bg-[#67e8f9]/10 px-3.5 py-1.5 text-[12.5px] font-semibold text-[#67e8f9] transition hover:bg-[#67e8f9]/15"
+          <div>
+            <h2
+              id="clean-heading"
+              className="text-[18px] font-semibold tracking-[-0.02em] text-card-foreground"
             >
-              Show all {hiddenAboveFilterCount} tokens
-            </button>
-          )}
-
-          <div className="mt-8 w-full">
-            <ZLimitPromo variant="card" context="clean" isMiniApp={isMiniApp} />
+              Wallet is clean
+            </h2>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">
+              {hiddenAboveFilterCount > 0
+                ? 'No routable dust balances under $10 found on Base.'
+                : 'No routable ERC-20 dust balances found on Base.'}
+            </p>
           </div>
         </div>
-      </SafeArea>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-[430px]">
-        <SafeArea edges={['bottom']} className="zs-dock-fade">
-          <div className="px-5 pt-4 pb-6">
-            <div className="flex items-center justify-center gap-6 text-[13px] font-semibold text-[#8b93a7]">
-              {isMiniApp && !isAddedMiniApp && (
-                <button
-                  type="button"
-                  onClick={onAddMiniApp}
-                  className="inline-flex cursor-pointer items-center gap-1.5 transition hover:text-[#eef1f7]"
-                >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Add zSweep</span>
-                </button>
-              )}
-              {canShareCast && (
-                <button
-                  type="button"
-                  onClick={onCast}
-                  className="inline-flex cursor-pointer items-center gap-1.5 transition hover:text-[#eef1f7]"
-                >
-                  <FarcasterArchGlyph size={13} />
-                  <span>Cast</span>
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={isScanning}
-                onClick={onRescan}
-                className="inline-flex cursor-pointer items-center gap-1.5 transition hover:text-[#eef1f7] disabled:opacity-50"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${isScanning ? 'animate-spin' : ''}`}
-                  aria-hidden="true"
-                />
-                <span>Rescan</span>
-              </button>
-            </div>
-          </div>
-        </SafeArea>
+        <span className="num rounded-lg border border-border bg-background/60 px-2.5 py-1 text-[12px] text-muted-foreground">
+          {accountLabel}
+        </span>
       </div>
-    </div>
+
+      <div className="space-y-3.5 p-4 sm:space-y-5 sm:p-6">
+        <div className="vault-well rounded-xl p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-[13.5px] font-medium text-foreground">
+                {hiddenAboveFilterCount > 0
+                  ? `${hiddenAboveFilterCount} larger ${hiddenAboveFilterCount === 1 ? 'token' : 'tokens'} hidden by the <$10 dust filter`
+                  : 'All scanned balances are clear'}
+              </p>
+              <p className="mt-0.5 text-[12.5px] text-muted-foreground">
+                {hiddenAboveFilterCount > 0
+                  ? 'You can expand the filter to inspect and consolidate balances above $10.'
+                  : 'Rescan anytime after receiving airdrops or leftover swap dust on Base.'}
+              </p>
+            </div>
+
+            {hiddenAboveFilterCount > 0 && (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onPress={onShowAllTokens}
+                className="shrink-0 font-semibold"
+              >
+                <Layers aria-hidden="true" />
+                <span>Show all {hiddenAboveFilterCount} tokens</span>
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button
+            type="button"
+            variant="secondary"
+            size="md"
+            isDisabled={isScanning}
+            onPress={onRescan}
+            className="border border-border-strong"
+          >
+            <RefreshCw className={isScanning ? 'animate-spin' : undefined} aria-hidden="true" />
+            <span>{isScanning ? 'Scanning…' : 'Rescan wallet'}</span>
+          </Button>
+
+          {canShareCast && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              onPress={onCast}
+              className="border border-border-strong"
+            >
+              <FarcasterArchGlyph size={14} className="text-primary-soft-foreground" />
+              <span>Share clean status</span>
+            </Button>
+          )}
+
+          {isMiniApp && !isAddedMiniApp && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="md"
+              onPress={onAddMiniApp}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              <Plus aria-hidden="true" />
+              <span>Add zSweep</span>
+            </Button>
+          )}
+        </div>
+      </div>
+    </section>
   )
 }

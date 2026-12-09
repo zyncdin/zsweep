@@ -51,11 +51,12 @@ export function buildZLimitUrl(ctx: ZLimitPromoContext): string | null {
   if (!ZLIMIT_URL) return null
   try {
     const url = new URL(ZLIMIT_URL)
+    if (url.protocol !== 'https:') return null
     url.searchParams.set('ref', 'zsweep')
     url.searchParams.set('ctx', ctx)
     return url.toString()
   } catch {
-    return `${ZLIMIT_URL}?ref=zsweep&ctx=${encodeURIComponent(ctx)}`
+    return null
   }
 }
 

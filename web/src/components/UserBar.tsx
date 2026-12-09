@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from '@zyncdin/ui'
 import { SlidersHorizontal, X } from 'lucide-react'
 import { useState } from 'react'
 import type { Address } from 'viem'
@@ -31,24 +32,23 @@ export function UserBar({
         <img
           src={pfpUrl}
           alt={username ? `@${username}` : 'Wallet avatar'}
-          width={34}
-          height={34}
+          width={32}
+          height={32}
           onError={() => setPfpFailed(true)}
-          className="zs-pfp-ring h-[34px] w-[34px] shrink-0 rounded-full object-cover"
+          className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-border-strong"
         />
       ) : (
         <span
           aria-hidden="true"
-          style={{
-            background: 'conic-gradient(from 210deg, #f9a8d4, #a78bfa, #67e8f9, #fde68a, #f9a8d4)',
-          }}
-          className="zs-pfp-ring relative inline-flex h-[34px] w-[34px] shrink-0 rounded-full"
-        />
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-strong bg-surface-3 text-[11px] font-semibold text-foreground"
+        >
+          {address.slice(2, 4).toUpperCase()}
+        </span>
       )}
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          <span className="truncate text-[14.5px] font-bold leading-tight text-[#eef1f7]">
+          <span className="truncate text-[14px] font-semibold leading-tight text-foreground">
             {isPreview
               ? shortenAddress(address, 4)
               : username
@@ -56,35 +56,40 @@ export function UserBar({
                 : shortenAddress(address, 4)}
           </span>
           {isPreview && (
-            <span className="rounded-md bg-white/[0.07] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#8b93a7]">
+            <span className="rounded-md border border-border bg-surface-3 px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">
               Preview
             </span>
           )}
         </div>
-        <div className="mt-0.5 truncate font-mono text-[11px] font-medium text-[#8b93a7]">
+        <div className="num mt-0.5 truncate text-[11.5px] text-muted-foreground">
           {isPreview ? 'Read-only scan' : shortenAddress(address, 4)}
         </div>
       </div>
 
       {isPreview && onExitPreview && (
-        <button
+        <Button
           type="button"
-          onClick={onExitPreview}
-          className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-white/[0.08] bg-[#10131b] px-2.5 text-[12px] font-semibold text-[#8b93a7] transition hover:text-[#eef1f7]"
+          variant="secondary"
+          size="sm"
+          onPress={onExitPreview}
+          className="border border-border-strong"
         >
           <span>Exit</span>
-          <X className="h-3 w-3" aria-hidden="true" />
-        </button>
+          <X aria-hidden="true" />
+        </Button>
       )}
 
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="sm"
+        isIconOnly
         aria-label="Settings"
-        onClick={onOpenSettings}
-        className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-[#8b93a7] transition hover:bg-white/[0.05] hover:text-[#eef1f7]"
+        onPress={onOpenSettings}
+        className="w-8 text-muted-foreground hover:text-foreground"
       >
-        <SlidersHorizontal className="h-[18px] w-[18px]" aria-hidden="true" />
-      </button>
+        <SlidersHorizontal aria-hidden="true" />
+      </Button>
     </div>
   )
 }

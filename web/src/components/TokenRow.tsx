@@ -21,8 +21,8 @@ export function TokenRow({ token, selected, disabled, onToggle }: TokenRowProps)
       disabled={disabled}
       onClick={() => onToggle(token.address)}
       className={cn(
-        'flex w-full items-center gap-3 border-b border-white/[0.07] px-0.5 py-2.5 text-left transition',
-        disabled ? 'cursor-not-allowed opacity-45' : 'cursor-pointer active:opacity-80',
+        'flex w-full items-center gap-3 border-b border-border px-1 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary',
+        disabled ? 'cursor-not-allowed opacity-45' : 'cursor-pointer hover:bg-foreground/[0.025]',
       )}
     >
       <TokenAvatar symbol={token.symbol} iconUrl={token.iconUrl} size={32} dimmed={!selected} />
@@ -30,41 +30,42 @@ export function TokenRow({ token, selected, disabled, onToggle }: TokenRowProps)
       <div className="min-w-0 flex-1">
         <div
           className={cn(
-            'truncate text-[14.5px] font-semibold leading-tight',
-            selected ? 'text-[#eef1f7]' : 'text-[#8b93a7]',
+            'truncate text-[14px] font-semibold leading-tight',
+            selected ? 'text-foreground' : 'text-muted-foreground',
           )}
         >
           {token.symbol}
         </div>
+        {token.name && token.name !== token.symbol && (
+          <div className="mt-0.5 truncate text-[12px] text-muted-foreground">{token.name}</div>
+        )}
       </div>
 
-      <span
-        className={cn(
-          'shrink-0 font-mono text-[13.5px] font-semibold tabular-nums',
-          selected ? 'text-[#eef1f7]' : 'text-[#8b93a7]',
-        )}
-      >
-        {formatUsd(token.usdValue)}
-      </span>
+      {token.unpriced ? (
+        <span className="shrink-0 rounded-md border border-warning/35 bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning-soft-foreground">
+          Unpriced
+        </span>
+      ) : (
+        <span
+          className={cn(
+            'num shrink-0 text-[13.5px] font-medium',
+            selected ? 'text-foreground' : 'text-muted-foreground',
+          )}
+        >
+          {formatUsd(token.usdValue)}
+        </span>
+      )}
 
       <span
         aria-hidden="true"
         className={cn(
-          'ml-1 inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition',
+          'ml-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors',
           selected
-            ? 'border-transparent text-[#05060a]'
-            : 'border-white/[0.15] bg-transparent text-transparent',
+            ? 'border-primary bg-primary text-primary-foreground'
+            : 'border-border-strong bg-transparent text-transparent',
         )}
-        style={
-          selected
-            ? {
-                background:
-                  'linear-gradient(115deg, #67e8f9 0%, #3c7de6 38%, #6366f1 68%, #8b5cf6 100%)',
-              }
-            : undefined
-        }
       >
-        {selected && <Check className="h-3 w-3 stroke-[3]" />}
+        {selected && <Check className="h-3 w-3 stroke-[2.75]" />}
       </span>
     </button>
   )
@@ -72,13 +73,14 @@ export function TokenRow({ token, selected, disabled, onToggle }: TokenRowProps)
 
 export function formatSkipReason(quote: TokenQuoteResult): string {
   if (quote.status === 'high_impact') {
-    if (quote.priceImpactPct !== null && quote.priceImpactPct >= 80) return 'Scam'
-    return 'High impact'
+    if (quote.priceImpactPct !== null && quote.priceImpactPct >= 80)
+      return 'Suspected scam / >80% impact'
+    return 'High price impact'
   }
   const lower = (quote.reason ?? '').toLowerCase()
   if (lower.includes('liquidity')) return 'No liquidity'
-  if (lower.includes('zero')) return 'Too small'
-  return 'No route'
+  if (lower.includes('zero')) return 'Balance too small'
+  return 'No swap route'
 }
 
 export function SkippedTokenRow({
@@ -89,16 +91,21 @@ export function SkippedTokenRow({
   quote: TokenQuoteResult
 }) {
   return (
-    <div className="flex w-full items-center gap-3 border-b border-white/[0.07] px-0.5 py-2.5 text-left opacity-70">
-      <TokenAvatar symbol={token.symbol} iconUrl={token.iconUrl} size={32} dimmed />
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-[14.5px] font-semibold leading-tight text-[#8b93a7]">
-          {token.symbol}
-        </div>
-        <div className="mt-0.5 truncate text-[11.5px] font-medium text-[#5d6477]">
-          {formatSkipReason(quote)}
+    <div className="flex w-full items-center justify-between gap-3 border-b border-border px-1 py-3 text-left opacity-75">
+      <div className="flex min-w-0 items-center gap-3">
+        <TokenAvatar symbol={token.symbol} iconUrl={token.iconUrl} size={30} dimmed />
+        <div className="min-w-0">
+          <div className="truncate text-[13.5px] font-medium leading-tight text-muted-foreground">
+            {token.symbol}
+          </div>
+          <div className="mt-0.5 truncate text-[12px] text-muted-foreground/80">
+            {formatSkipReason(quote)}
+          </div>
         </div>
       </div>
+      <span className="shrink-0 rounded-md border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+        Skipped
+      </span>
     </div>
   )
 }

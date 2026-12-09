@@ -1,7 +1,7 @@
 'use client'
 
-import { cn, SafeArea } from '@zyncdin/ui'
-import { ExternalLink, LogOut, Plus, RefreshCw, ShieldCheck, X } from 'lucide-react'
+import { Button, cn, SafeArea } from '@zyncdin/ui'
+import { ArrowUpRight, LogOut, Plus, RefreshCw, ShieldCheck, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { isAddress } from 'viem'
 import {
@@ -25,6 +25,7 @@ export interface SettingsSheetProps {
   isConnected: boolean
   isScanning: boolean
   slippageBps: number
+  feeBps?: number
   onChangeSlippage: (bps: number) => void
   onRescan: () => void
   onInspectAddress: (address: string) => void
@@ -41,6 +42,7 @@ export function SettingsSheet({
   isConnected,
   isScanning,
   slippageBps,
+  feeBps = FEE_BPS,
   onChangeSlippage,
   onRescan,
   onInspectAddress,
@@ -77,82 +79,96 @@ export function SettingsSheet({
   }
 
   return (
-    <div className="fixed inset-0 z-40 mx-auto flex w-full max-w-[430px] flex-col justify-end">
+    <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center sm:p-4">
       <button
         type="button"
         aria-label="Close settings"
         onClick={onClose}
-        className="zs-sheet-scrim absolute inset-0 cursor-default bg-[#030408]/65 backdrop-blur-[3px]"
+        className="vault-sheet-scrim absolute inset-0 cursor-default bg-background/75 backdrop-blur-sm"
       />
 
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Settings"
-        className="zs-sheet-up relative z-10 flex max-h-[85dvh] flex-col rounded-t-[30px] border-t border-white/[0.13] bg-[#0e1118] px-[18px] pt-2.5"
+        aria-labelledby="settings-sheet-title"
+        className="vault-sheet-up relative z-10 flex max-h-[85dvh] w-full flex-col rounded-t-2xl border border-border-strong bg-popover shadow-overlay sm:max-w-md sm:rounded-2xl"
       >
-        <div
-          aria-hidden="true"
-          className="mx-auto mb-3 h-[5px] w-10 shrink-0 rounded-full bg-white/[0.13]"
-        />
-
-        <div className="flex items-center justify-between pb-3">
-          <h2 className="zs-display text-[21px] font-bold tracking-[-0.02em] text-[#eef1f7]">
-            Settings
-          </h2>
-          <button
-            type="button"
-            aria-label="Close"
-            onClick={onClose}
-            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-[#8b93a7] hover:bg-white/[0.06] hover:text-[#eef1f7]"
+        <div className="flex items-center justify-between border-b border-border px-5 py-4">
+          <h2
+            id="settings-sheet-title"
+            className="text-[16px] font-semibold tracking-[-0.015em] text-popover-foreground"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+            Sweep settings
+          </h2>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            isIconOnly
+            aria-label="Close"
+            onPress={onClose}
+            className="w-8 text-muted-foreground hover:text-foreground"
+          >
+            <X aria-hidden="true" />
+          </Button>
         </div>
 
-        <div className="space-y-4 overflow-y-auto pb-2">
+        <div className="space-y-4 overflow-y-auto p-5">
           {/* Max slippage */}
-          <div className="flex items-center justify-between rounded-2xl border border-white/[0.07] bg-[#10131b] px-3.5 py-3">
-            <span className="text-[13.5px] font-semibold text-[#eef1f7]">Max slippage</span>
-            <div className="flex gap-1 rounded-xl bg-[#07080c] p-[3px]">
-              {SLIPPAGE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.bps}
-                  type="button"
-                  onClick={() => onChangeSlippage(opt.bps)}
-                  className={cn(
-                    'h-7 cursor-pointer rounded-lg px-2.5 text-[12px] font-semibold transition',
-                    slippageBps === opt.bps
-                      ? 'bg-[#171b26] text-[#eef1f7] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.13)]'
-                      : 'text-[#8b93a7] hover:text-[#eef1f7]',
-                  )}
-                >
-                  {opt.label}
-                </button>
-              ))}
+          <div className="vault-well flex items-center justify-between gap-3 rounded-xl px-4 py-3">
+            <div>
+              <p className="text-[13.5px] font-medium text-foreground">Max slippage</p>
+              <p className="text-[12px] text-muted-foreground">Enforced per token on-chain</p>
             </div>
+            <fieldset
+              aria-label="Slippage tolerance"
+              className="inline-flex gap-0.5 rounded-lg border border-border bg-background/80 p-0.5"
+            >
+              {SLIPPAGE_OPTIONS.map((opt) => {
+                const active = slippageBps === opt.bps
+                return (
+                  <button
+                    key={opt.bps}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onChangeSlippage(opt.bps)}
+                    className={cn(
+                      'num h-7 cursor-pointer rounded-md px-2.5 text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+                      active
+                        ? 'bg-card text-foreground shadow-raised'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                )
+              })}
+            </fieldset>
           </div>
 
           {/* Inspect another wallet */}
-          <form
-            onSubmit={handleSubmitAddress}
-            className="space-y-2 rounded-2xl border border-white/[0.07] bg-[#10131b] p-3.5"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[13px] font-semibold text-[#eef1f7]">Scan another wallet</span>
+          <form onSubmit={handleSubmitAddress} className="vault-well space-y-2.5 rounded-xl p-4">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="settings-inspect-addr"
+                className="text-[13px] font-medium text-foreground"
+              >
+                Inspect another wallet
+              </label>
               <button
                 type="button"
                 onClick={() => {
                   onInspectDemo()
                   onClose()
                 }}
-                className="cursor-pointer text-[12px] font-semibold text-[#67e8f9] hover:underline"
+                className="cursor-pointer text-[12px] font-medium text-primary-soft-foreground hover:underline"
               >
-                Try demo
+                Sample wallet
               </button>
             </div>
             <div className="flex gap-2">
               <input
+                id="settings-inspect-addr"
                 type="text"
                 value={addressInput}
                 onChange={(e) => {
@@ -160,110 +176,117 @@ export function SettingsSheet({
                   if (inputError) setInputError(null)
                 }}
                 placeholder="0x Base address"
-                aria-label="0x Base address"
-                className="h-10 min-w-0 flex-1 rounded-xl border border-white/[0.1] bg-[#07080c] px-3 font-mono text-[12px] text-[#eef1f7] placeholder:text-[#5d6477] focus:border-[#67e8f9]/60 focus:outline-none"
+                className="num h-9 min-w-0 flex-1 rounded-lg border border-border bg-background/85 px-3 text-[12.5px] text-foreground outline-none placeholder:font-sans placeholder:text-muted-foreground/75 focus:border-primary/60"
               />
-              <button
-                type="submit"
-                className="h-10 shrink-0 cursor-pointer rounded-xl bg-[#eef1f7] px-3.5 text-[13px] font-bold text-[#05060a]"
-              >
-                Scan
-              </button>
+              <Button type="submit" variant="secondary" size="sm" className="shrink-0">
+                <span>Scan</span>
+              </Button>
             </div>
-            {inputError && <p className="text-[11.5px] text-[#f87171]">{inputError}</p>}
+            {inputError && (
+              <p role="alert" className="text-[12px] text-warning">
+                {inputError}
+              </p>
+            )}
           </form>
 
-          {/* Zero-custody contract safety */}
-          <div className="space-y-1.5 rounded-2xl border border-white/[0.07] bg-[#10131b] p-3.5 text-[12px] leading-relaxed text-[#8b93a7]">
-            <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[#eef1f7]">
-              <ShieldCheck className="h-4 w-4 text-[#5ef0a8]" aria-hidden="true" />
-              <span>Zero custody · {(FEE_BPS / 100).toFixed(1)}% fee</span>
+          {/* Contract verification quick links */}
+          <div className="rounded-xl border border-border bg-background/45 p-4 text-[12.5px] text-muted-foreground">
+            <div className="flex items-center gap-2 font-medium text-foreground">
+              <ShieldCheck className="h-4 w-4 text-success" aria-hidden="true" />
+              <span>Zero custody · {(feeBps / 100).toFixed(2)}% fee on output</span>
             </div>
-            <p>
-              Ownerless contract. Holds $0 at rest. Failing swaps skip and refund automatically.
+            <p className="mt-1 leading-relaxed">
+              Immutable, ownerless contract holding $0 at rest. Failing swaps skip and refund
+              automatically.
             </p>
-            <div className="flex flex-wrap gap-3 pt-1">
+            <div className="mt-2.5 flex flex-wrap gap-3">
               <button
                 type="button"
                 onClick={() =>
                   void openExternalUrl(
-                    `https://basescan.org/address/${KYBERSWAP_ROUTER_V2}`,
+                    `https://basescan.org/address/${KYBERSWAP_ROUTER_V2}#code`,
                     isMiniApp,
                   )
                 }
-                className="inline-flex cursor-pointer items-center gap-1 font-semibold text-[#67e8f9] hover:underline"
+                className="inline-flex cursor-pointer items-center gap-1 font-medium text-primary-soft-foreground hover:underline"
               >
                 <span>KyberSwap Router</span>
-                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
               {IS_SWEEPER_DEPLOYED && (
                 <button
                   type="button"
                   onClick={() =>
                     void openExternalUrl(
-                      `https://basescan.org/address/${DUST_SWEEPER_ADDRESS}`,
+                      `https://basescan.org/address/${DUST_SWEEPER_ADDRESS}#code`,
                       isMiniApp,
                     )
                   }
-                  className="inline-flex cursor-pointer items-center gap-1 font-semibold text-[#67e8f9] hover:underline"
+                  className="inline-flex cursor-pointer items-center gap-1 font-medium text-primary-soft-foreground hover:underline"
                 >
                   <span>DustSweeper</span>
-                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               )}
             </div>
           </div>
 
-          {/* Quick Actions */}
+          {/* Actions */}
           <div className="grid gap-2">
-            <button
+            <Button
               type="button"
-              disabled={isScanning}
-              onClick={() => {
+              variant="secondary"
+              size="md"
+              fullWidth
+              isDisabled={isScanning}
+              onPress={() => {
                 onRescan()
                 onClose()
               }}
-              className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-white/[0.09] bg-[#10131b] text-[13.5px] font-semibold text-[#eef1f7] transition hover:bg-[#171b26] disabled:opacity-50"
+              className="border border-border-strong"
             >
-              <RefreshCw
-                className={cn('h-3.5 w-3.5', isScanning && 'animate-spin')}
-                aria-hidden="true"
-              />
+              <RefreshCw className={cn(isScanning && 'animate-spin')} aria-hidden="true" />
               <span>Rescan wallet</span>
-            </button>
+            </Button>
 
             {isMiniApp && !isAddedMiniApp && (
-              <button
+              <Button
                 type="button"
-                onClick={() => {
+                variant="secondary"
+                size="md"
+                fullWidth
+                onPress={() => {
                   onAddMiniApp()
                   onClose()
                 }}
-                className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#7c65c1]/40 bg-[#7c65c1]/15 text-[13.5px] font-semibold text-[#d8ccf8] transition hover:bg-[#7c65c1]/25"
+                className="border border-primary/40 bg-primary-soft text-primary-soft-foreground"
               >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>Add zSweep</span>
-              </button>
+                <Plus aria-hidden="true" />
+                <span>Add zSweep to Farcaster</span>
+              </Button>
             )}
 
             {!isMiniApp && isConnected && (
-              <button
+              <Button
                 type="button"
-                onClick={() => {
+                variant="secondary"
+                size="md"
+                fullWidth
+                onPress={() => {
                   onDisconnect()
                   onClose()
                 }}
-                className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#f87171]/25 bg-[#f87171]/10 text-[13.5px] font-semibold text-[#fca5a5] transition hover:bg-[#f87171]/15"
+                className="border border-destructive/30 bg-destructive-soft text-destructive-soft-foreground hover:bg-destructive-soft"
               >
-                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Disconnect</span>
-              </button>
+                <LogOut aria-hidden="true" />
+                <span>Disconnect wallet</span>
+              </Button>
             )}
           </div>
         </div>
 
         <SafeArea edges={['bottom']}>
-          <div className="h-5" />
+          <div className="h-2 sm:hidden" />
         </SafeArea>
       </div>
     </div>

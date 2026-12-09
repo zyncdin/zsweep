@@ -2,10 +2,7 @@
 @import "@zyncdin/ui/styles.css";
 
 @theme inline {
-  --font-display:
-    var(--font-bricolage), var(--font-plus-jakarta-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-sans: var(--font-plus-jakarta-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
 }
 
 @layer base {
@@ -13,469 +10,183 @@
     border-color: var(--border);
   }
 
+  html {
+    color-scheme: dark;
+    scrollbar-color: var(--border-strong) transparent;
+    scrollbar-width: thin;
+  }
+
+  html,
   body {
-    background-color: #07080c;
-    color: #eef1f7;
+    min-height: 100dvh;
+    background-color: var(--background);
+    color: var(--foreground);
     font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   ::selection {
-    background-color: rgba(103, 232, 249, 0.2);
-    color: #eef1f7;
+    background-color: color-mix(in oklab, var(--primary) 38%, transparent);
+    color: var(--foreground);
+  }
+
+  input,
+  textarea {
+    caret-color: var(--primary);
+  }
+
+  a {
+    text-underline-offset: 3px;
+  }
+
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type="number"] {
+    -moz-appearance: textfield;
   }
 }
 
-.zs-display {
-  font-family: var(--font-display);
-}
-
-.zs-brand-cta {
-  background: linear-gradient(115deg, #67e8f9 0%, #3c7de6 38%, #6366f1 68%, #8b5cf6 100%);
-  box-shadow:
-    0 14px 34px -12px rgba(99, 102, 241, 0.8),
-    inset 0 1px 0 rgba(255, 255, 255, 0.55);
-}
-
-.zs-brand-cta::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    105deg,
-    transparent 35%,
-    rgba(255, 255, 255, 0.4) 50%,
-    transparent 65%
-  );
-  transform: translateX(-120%);
-  animation: zs-shine 4s ease-in-out infinite;
-  pointer-events: none;
-}
-
-.zs-fc-btn {
-  background: #7c65c1;
-  box-shadow: 0 14px 30px -12px rgba(124, 101, 193, 0.9);
-}
-
-.zs-fc-pulse {
-  animation: zs-fc-pulse 2s 1.6s ease-in-out infinite;
-}
-
-.zs-zlimit-border {
-  background: linear-gradient(
-    135deg,
-    rgba(56, 189, 248, 0.45),
-    rgba(16, 229, 163, 0.18) 45%,
-    rgba(255, 255, 255, 0.05)
-  );
-}
-
-.zs-zlimit-bg {
-  background:
-    radial-gradient(120% 120% at 100% 0%, rgba(16, 229, 163, 0.14), transparent 55%), #0a0f12;
-}
-
-.zs-zlimit-btn {
-  background: linear-gradient(115deg, #38bdf8, #10e5a3);
-}
-
-.zs-pfp-ring {
-  box-shadow:
-    0 0 0 2px #07080c,
-    0 0 0 3px rgba(124, 101, 193, 0.6);
-}
-
-.zs-dock-fade {
-  background: linear-gradient(to top, #07080c 74%, rgba(7, 8, 12, 0));
-}
-
-.zs-float {
-  animation: zs-float 6s ease-in-out infinite;
-}
-
-.zs-twinkle {
-  animation: zs-twinkle 2.4s ease-in-out infinite;
-}
-
-.zs-radar-ring {
-  animation: zs-ping 2.6s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
-}
-
-.zs-spin-slow {
-  animation: zs-spin 14s linear infinite;
-}
-
-.zs-spin-beam {
-  animation: zs-spin 2.6s linear infinite;
-}
-
-.zs-spin-rays {
-  animation: zs-spin 40s linear infinite;
-}
-
-.zs-suck-orb {
-  transform: translate(-50%, -50%) rotate(var(--zs-angle)) translateX(var(--zs-radius))
-    rotate(calc(var(--zs-angle) * -1));
-  animation: zs-suck 2.3s cubic-bezier(0.6, 0, 0.85, 0.45) infinite;
-  animation-delay: var(--zs-delay);
-}
-
-.zs-throb {
-  animation: zs-throb 2.3s ease-in-out infinite;
-}
-
-.zs-sheet-scrim {
-  animation: zs-fade 0.22s ease;
-}
-
-.zs-sheet-up {
-  animation: zs-sheet-up 0.34s cubic-bezier(0.2, 0.9, 0.25, 1);
-}
-
-.zs-clean-orb {
-  background:
-    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.12), transparent 60%), #0e1220;
-}
-
-.zs-clean-orb::before {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  border-radius: 9999px;
-  padding: 1.5px;
-  background: linear-gradient(115deg, #67e8f9 0%, #3c7de6 38%, #6366f1 68%, #8b5cf6 100%);
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-}
-
-/* Result celebration stage */
-.zs-rays {
-  background: repeating-conic-gradient(
-    from 0deg,
-    rgba(103, 232, 249, 0.11) 0 5deg,
-    transparent 5deg 15deg
-  );
-  -webkit-mask: radial-gradient(circle, #000 0 14%, transparent 60%);
-  mask: radial-gradient(circle, #000 0 14%, transparent 60%);
-}
-
-.zs-hglow {
-  background: radial-gradient(
-    circle,
-    rgba(99, 102, 241, 0.5),
-    rgba(16, 229, 163, 0.14) 45%,
-    transparent 70%
-  );
-  animation: zs-breathe 3s ease-in-out infinite;
-}
-
-.zs-shock {
-  animation: zs-shock 1.1s 0.15s cubic-bezier(0.1, 0.7, 0.3, 1) both;
-}
-
-.zs-shock-2 {
-  animation: zs-shock 1.1s 0.35s cubic-bezier(0.1, 0.7, 0.3, 1) both;
-}
-
-.zs-stamp {
-  text-shadow: 0 0 18px rgba(94, 240, 168, 0.7);
-  box-shadow:
-    0 0 26px -6px rgba(94, 240, 168, 0.7),
-    inset 0 0 14px -6px rgba(94, 240, 168, 0.7);
-  animation: zs-stamp 0.5s 0.9s cubic-bezier(0.3, 1.6, 0.5, 1) both;
-}
-
-.zs-holo {
-  background: linear-gradient(120deg, #67e8f9, #6366f1, #8b5cf6, #10e5a3, #67e8f9);
-  background-size: 300% 300%;
-  animation:
-    zs-holo-border 4s linear infinite,
-    zs-card-in 0.8s 0.1s cubic-bezier(0.2, 1.3, 0.4, 1) both;
-  box-shadow:
-    0 30px 60px -24px rgba(99, 102, 241, 0.8),
-    0 0 80px -30px rgba(16, 229, 163, 0.6);
-}
-
-.zs-holo-in {
-  background:
-    radial-gradient(120% 80% at 100% 0%, rgba(99, 102, 241, 0.38), transparent 55%),
-    radial-gradient(90% 80% at 0% 100%, rgba(16, 229, 163, 0.2), transparent 60%), #090b14;
-}
-
-.zs-holo-in::after {
-  content: "";
-  position: absolute;
-  inset: -50%;
-  background: linear-gradient(
-    115deg,
-    transparent 42%,
-    rgba(255, 255, 255, 0.18) 47%,
-    rgba(103, 232, 249, 0.14) 50%,
-    rgba(139, 92, 246, 0.16) 53%,
-    transparent 58%
-  );
-  animation: zs-sheen 3.2s 1.2s ease-in-out infinite;
-  pointer-events: none;
-}
-
-.zs-mint-grad {
-  background: linear-gradient(180deg, #ffffff 15%, #86efac);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 24px rgba(94, 240, 168, 0.4));
-}
-
-.zs-confetti-burst {
-  animation: zs-confetti 1.6s cubic-bezier(0.2, 0.8, 0.3, 1) both;
-  animation-delay: var(--zs-delay);
-}
-
-.zs-confetti-fall {
-  animation: zs-fall var(--zs-dur) linear infinite;
-  animation-delay: var(--zs-delay);
-}
-
-.zs-delayed-in {
-  animation: zs-toast-in 0.5s 1.9s cubic-bezier(0.2, 1.3, 0.4, 1) both;
-}
-
-.zs-chart-dash {
-  stroke-dasharray: 200;
-  stroke-dashoffset: 200;
-  animation: zs-dash 1.6s 0.2s ease-out forwards;
-}
-
-@keyframes zs-shine {
-  0%,
-  55% {
-    transform: translateX(-120%);
+@layer components {
+  /* Quiet ambient wash behind the vault terminal: soft primary fade from the top edge. */
+  .vault-backdrop {
+    background-image:
+      radial-gradient(
+        60rem 28rem at 50% -8rem,
+        color-mix(in oklab, var(--primary) 14%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(
+        40rem 22rem at 100% 0%,
+        color-mix(in oklab, var(--accent) 6%, transparent),
+        transparent 70%
+      );
+    background-repeat: no-repeat;
   }
-  85%,
-  100% {
-    transform: translateX(120%);
-  }
-}
 
-@keyframes zs-float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-7px);
-  }
-}
-
-@keyframes zs-twinkle {
-  0%,
-  100% {
-    opacity: 0.25;
-    transform: scale(0.7);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@keyframes zs-ping {
-  0% {
-    transform: scale(0.35);
-    opacity: 0.9;
-  }
-  100% {
-    transform: scale(1.12);
-    opacity: 0;
-  }
-}
-
-@keyframes zs-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes zs-fade {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes zs-sheet-up {
-  from {
-    transform: translateY(100%);
-  }
-}
-
-@keyframes zs-suck {
-  0% {
-    opacity: 0.95;
-    transform: translate(-50%, -50%) rotate(var(--zs-angle)) translateX(var(--zs-radius))
-      rotate(calc(var(--zs-angle) * -1)) scale(1);
-  }
-  80% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) rotate(calc(var(--zs-angle) + 130deg)) translateX(0)
-      rotate(calc(var(--zs-angle) * -1)) scale(0.2);
-  }
-}
-
-@keyframes zs-throb {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.07);
-  }
-}
-
-@keyframes zs-breathe {
-  0%,
-  100% {
-    opacity: 0.8;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.08);
-  }
-}
-
-@keyframes zs-shock {
-  from {
-    transform: scale(0.2);
-    opacity: 1;
-  }
-  to {
-    transform: scale(1.7);
-    opacity: 0;
-  }
-}
-
-@keyframes zs-stamp {
-  from {
-    transform: rotate(-5deg) scale(2.6);
-    opacity: 0;
-  }
-  to {
-    transform: rotate(-5deg) scale(1);
-    opacity: 1;
-  }
-}
-
-@keyframes zs-holo-border {
-  to {
-    background-position: 300% 0;
-  }
-}
-
-@keyframes zs-card-in {
-  from {
-    opacity: 0;
-    transform: translateY(50px) rotate(5deg) scale(0.8);
-  }
-  to {
-    opacity: 1;
-    transform: rotate(-1.5deg);
-  }
-}
-
-@keyframes zs-sheen {
-  0% {
-    transform: translateX(-60%);
-  }
-  55%,
-  100% {
-    transform: translateX(60%);
-  }
-}
-
-@keyframes zs-toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-}
-
-@keyframes zs-confetti {
-  0% {
-    opacity: 0;
-    transform: translate(0, 0) scale(0.3);
-  }
-  20% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(var(--zs-x), var(--zs-y)) scale(1) rotate(160deg);
-  }
-}
-
-@keyframes zs-fall {
-  from {
-    transform: translateY(0) rotate(0deg);
-  }
-  to {
-    transform: translateY(820px) rotate(540deg);
-  }
-}
-
-@keyframes zs-fc-pulse {
-  0%,
-  100% {
+  /* Primary work surface: hairline top highlight + soft, offset depth. */
+  .vault-panel {
+    position: relative;
+    border: 1px solid var(--border);
+    background-color: var(--card);
     box-shadow:
-      0 14px 30px -12px rgba(124, 101, 193, 0.9),
-      0 0 0 0 rgba(124, 101, 193, 0.55);
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent),
+      0 1px 2px 0 color-mix(in oklab, black 30%, transparent),
+      0 24px 48px -24px color-mix(in oklab, black 60%, transparent);
   }
-  50% {
-    box-shadow:
-      0 14px 30px -12px rgba(124, 101, 193, 0.9),
-      0 0 0 12px rgba(124, 101, 193, 0);
-  }
-}
 
-@keyframes zs-dash {
-  to {
-    stroke-dashoffset: 0;
+  /* Inset well for inputs, selectors, and summaries inside a panel. */
+  .vault-well {
+    border: 1px solid var(--border);
+    background-color: color-mix(in oklab, var(--background) 70%, var(--card));
+    transition:
+      border-color 160ms ease-out,
+      box-shadow 160ms ease-out;
   }
-}
 
-@media (prefers-reduced-motion: reduce) {
-  .zs-brand-cta::after,
-  .zs-fc-pulse,
-  .zs-float,
-  .zs-twinkle,
-  .zs-radar-ring,
-  .zs-spin-slow,
-  .zs-spin-beam,
-  .zs-spin-rays,
-  .zs-suck-orb,
-  .zs-throb,
-  .zs-sheet-scrim,
-  .zs-sheet-up,
-  .zs-hglow,
-  .zs-shock,
-  .zs-shock-2,
-  .zs-stamp,
-  .zs-holo,
-  .zs-holo-in::after,
-  .zs-confetti-burst,
-  .zs-confetti-fall,
-  .zs-delayed-in,
-  .zs-chart-dash {
+  .vault-well:focus-within {
+    border-color: color-mix(in oklab, var(--primary) 55%, var(--border));
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 18%, transparent);
+  }
+
+  /* Numerals for values, balances, slippage, and addresses. */
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums slashed-zero;
+    letter-spacing: -0.01em;
+  }
+
+  /* Live quote / network indicator dot. */
+  .live-dot {
+    position: relative;
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    background-color: var(--success);
+  }
+
+  .live-dot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-color: var(--success);
+    animation: live-ring 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  }
+
+  .live-dot[data-state="idle"],
+  .live-dot[data-state="idle"]::after {
+    background-color: var(--muted-foreground);
     animation: none;
-    transition: none;
   }
 
-  .zs-chart-dash {
-    stroke-dashoffset: 0;
+  /* One authored moment: quoted value settles in smoothly when routes update. */
+  .price-settle {
+    animation: price-settle 520ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* Subtle dialog/sheet entrance. */
+  .vault-sheet-scrim {
+    animation: vault-fade 180ms ease-out;
+  }
+
+  .vault-sheet-up {
+    animation: vault-sheet-up 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  @keyframes live-ring {
+    0% {
+      transform: scale(1);
+      opacity: 0.55;
+    }
+    100% {
+      transform: scale(3);
+      opacity: 0;
+    }
+  }
+
+  @keyframes price-settle {
+    from {
+      opacity: 0.35;
+      filter: blur(3px);
+      transform: translateY(2px);
+    }
+    to {
+      opacity: 1;
+      filter: blur(0);
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes vault-fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes vault-sheet-up {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .live-dot::after,
+    .price-settle,
+    .vault-sheet-scrim,
+    .vault-sheet-up {
+      animation: none;
+    }
   }
 }

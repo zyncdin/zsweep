@@ -1,18 +1,11 @@
 import { getLocaleDirection } from '@zyncdin/i18n'
 import { buildFarcasterEmbedMetadata } from '@zyncdin/surface-farcaster'
 import type { Metadata, Viewport } from 'next'
-import { Bricolage_Grotesque, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google'
+import { JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google'
 import type { ReactNode } from 'react'
 import { Providers } from '@/components/Providers'
 import { APP_URL } from '@/lib/config'
 import './globals.css'
-
-const bricolage = Bricolage_Grotesque({
-  subsets: ['latin'],
-  weight: ['500', '700', '800'],
-  variable: '--font-bricolage',
-  display: 'swap',
-})
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
@@ -23,7 +16,7 @@ const jakarta = Plus_Jakarta_Sans({
 
 const jetbrains = JetBrains_Mono({
   subsets: ['latin'],
-  weight: ['400', '500', '600'],
+  weight: ['400', '500', '600', '700'],
   variable: '--font-jetbrains',
   display: 'swap',
 })
@@ -38,17 +31,17 @@ const embed = buildFarcasterEmbedMetadata({
 })
 
 export const metadata: Metadata = {
-  title: 'zSweep — 1-Tap Base Dust Sweeper',
+  title: 'zSweep — Non-Custodial Base Dust Sweeper | zyncdin',
   description:
-    'Batch leftover Base ERC-20 dust tokens into clean ETH or USDC in one tap. Zero custody, whitelisted KyberSwap router, automatic honeypot skip.',
+    'Batch leftover Base ERC-20 dust tokens into clean ETH or USDC in one transaction. Zero custody, whitelisted KyberSwap router, automatic honeypot skip.',
   icons: {
     icon: '/icon.svg',
     apple: '/logo-zsweep.png',
   },
   openGraph: {
-    title: 'zSweep — 1-Tap Base Dust Sweeper',
+    title: 'zSweep — Non-Custodial Base Dust Sweeper',
     description:
-      'Turn leftover Base ERC-20 dust into ETH or USDC in one tap inside Farcaster & Base App.',
+      'Consolidate leftover Base ERC-20 dust into ETH or USDC in one transaction. Zero custody, isolated swaps, automatic honeypot skipping.',
     url: APP_URL,
     images: [`${APP_URL}/api/og`],
   },
@@ -56,7 +49,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#120f1d',
+  themeColor: '#090b10',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -71,7 +64,7 @@ export default function RootLayout({
     <html
       lang="en"
       dir={getLocaleDirection('en')}
-      className={`${bricolage.variable} ${jakarta.variable} ${jetbrains.variable} dark`}
+      className={`${jakarta.variable} ${jetbrains.variable} dark`}
     >
       <body className="min-h-dvh bg-background text-foreground antialiased">
         <Providers>{children}</Providers>

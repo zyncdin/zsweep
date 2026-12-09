@@ -1,5 +1,4 @@
 import { buildFarcasterEmbedMetadata } from '@zyncdin/surface-farcaster'
-import { SurfaceFrame } from '@zyncdin/ui'
 import type { Metadata } from 'next'
 import { SweeperApp } from '@/components/SweeperApp'
 import { APP_URL } from '@/lib/config'
@@ -46,7 +45,7 @@ export async function generateMetadata({
     title,
     openGraph: {
       title,
-      description: 'Sweep your Base dust into ETH or USDC in one tap.',
+      description: 'Consolidate Base ERC-20 dust into ETH or USDC in one transaction.',
       url: APP_URL,
       images: [imageUrl],
     },
@@ -55,9 +54,5 @@ export async function generateMetadata({
 }
 
 export default function HomePage() {
-  return (
-    <SurfaceFrame className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col bg-[#07080c] sm:border-x sm:border-white/[0.07]">
-      <SweeperApp />
-    </SurfaceFrame>
-  )
+  return <SweeperApp />
 }

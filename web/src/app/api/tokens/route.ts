@@ -3,9 +3,22 @@ import { type Address, erc20Abi, formatUnits, getAddress, isAddress } from 'viem
 import { BASE_CHAIN_ID } from '@/lib/config'
 import { basePublicClient } from '@/lib/onchain'
 import { fetchDefiLlamaPrices } from '@/lib/prices'
+import { createRateLimiter } from '@/lib/rate-limit'
 import type { TokenBalance, TokenScanResponse } from '@/lib/types'
 
 export const dynamic = 'force-dynamic'
+
+const checkTokensRateLimit = createRateLimiter({ maxRequests: 20, windowMs: 60_000 })
+
+function parseHttpsUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  try {
+    const url = new URL(raw.trim())
+    return url.protocol === 'https:' ? url.toString() : null
+  } catch {
+    return null
+  }
+}
 
 interface RegistryToken {
   address: Address
@@ -200,8 +213,7 @@ async function getBaseTokenList(): Promise<RegistryToken[]> {
           ? entry.decimals
           : 18
 
-      const iconUrl =
-        typeof entry.logoURI === 'string' && entry.logoURI.startsWith('http') ? entry.logoURI : null
+      const iconUrl = parseHttpsUrl(entry.logoURI)
 
       dedup.set(key, {
         address: normalized,
@@ -230,6 +242,20 @@ async function getBaseTokenList(): Promise<RegistryToken[]> {
 }
 
 export async function GET(request: NextRequest) {
+  const limit = checkTokensRateLimit(request)
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many scan requests. Please wait a moment and try again.' },
+      {
+        status: 429,
+        headers: {
+          'Retry-After': String(limit.retryAfterSec),
+          'Cache-Control': 'no-store',
+        },
+      },
+    )
+  }
+
   const rawAddress = request.nextUrl.searchParams.get('address')?.trim() ?? ''
 
   if (!isAddress(rawAddress)) {
@@ -306,11 +332,10 @@ export async function GET(request: NextRequest) {
         'Cache-Control': 'no-store',
       },
     })
-  } catch (err) {
-    const message =
-      err instanceof Error
-        ? `Failed to scan Base balances on-chain: ${err.message}`
-        : 'Failed to scan Base ERC-20 balances on-chain'
-    return NextResponse.json({ error: message }, { status: 502 })
+  } catch {
+    return NextResponse.json(
+      { error: 'Failed to scan Base ERC-20 balances on-chain' },
+      { status: 502, headers: { 'Cache-Control': 'no-store' } },
+    )
   }
 }

@@ -2,6 +2,8 @@
 
 import { useFarcasterMiniApp } from '@zyncdin/surface-farcaster'
 import { useHasCapability } from '@zyncdin/surfaces'
+import { SafeArea, SurfaceFrame } from '@zyncdin/ui'
+import { ChevronRight, ShieldCheck } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   type Address,
@@ -10,6 +12,7 @@ import {
   encodeFunctionData,
   formatUnits,
   getAddress,
+  type Hex,
   isAddress,
 } from 'viem'
 import {
@@ -24,16 +27,22 @@ import {
 import { base } from 'wagmi/chains'
 import { DUST_SWEEPER_ABI, ERC20_ABI } from '@/lib/abi'
 import {
+  BASE_BUILDER_DATA_SUFFIX,
   DEFAULT_DUST_THRESHOLD,
   DEFAULT_SLIPPAGE_BPS,
   DEMO_WALLET,
   DUST_SWEEPER_ADDRESS,
+  FEE_BPS,
   getOutputTokenMeta,
   IS_SWEEPER_DEPLOYED,
+  KYBERSWAP_ROUTER_V2,
   MAX_BATCH_TOKENS,
+  PERMIT2_ADDRESS,
 } from '@/lib/config'
-import { composeSweepCast, promptAddMiniApp, triggerHaptic } from '@/lib/farcaster'
-import { formatUsd, formatWeiAmount } from '@/lib/format'
+import { composeSweepCast, openExternalUrl, promptAddMiniApp, triggerHaptic } from '@/lib/farcaster'
+import { formatUsd, formatWeiAmount, shortenAddress } from '@/lib/format'
+import { verifyKyberSwapCalldata } from '@/lib/kyber'
+import { basePublicClient } from '@/lib/onchain'
 import type {
   BatchQuoteResponse,
   DustThreshold,
@@ -47,13 +56,19 @@ import type {
 import { BrowserLanding } from './BrowserLanding'
 import { CleanScreen } from './CleanScreen'
 import { DustSummary } from './DustSummary'
+import { SafetyPanel } from './SafetyPanel'
+import { SafetySheet } from './SafetySheet'
 import { ScanScreen } from './ScanScreen'
 import { SettingsSheet } from './SettingsSheet'
 import { SweepProgress } from './SweepProgress'
 import { SweepResult } from './SweepResult'
 import { TokenSheet } from './TokenSheet'
+import { VaultHeader } from './VaultHeader'
+import { ZLimitPromo } from './ZLimitPromo'
 
 type AppScreen = 'scanning' | 'found' | 'clean' | 'sweeping' | 'success'
+
+const QUOTE_MAX_AGE_MS = 120_000
 
 interface PendingSweepSnapshot {
   count: number
@@ -91,7 +106,8 @@ function extractWalletError(err: unknown): string {
 
 function isTokenWithinThreshold(token: TokenBalance, threshold: DustThreshold): boolean {
   if (threshold === null) return true
-  if (token.usdValue === null) return true
+  // Never auto-classify unpriced tokens as low-value dust under a USD cap.
+  if (token.usdValue === null) return false
   return token.usdValue <= threshold
 }
 
@@ -125,6 +141,7 @@ export function SweeperApp() {
   const canUseEvmWallet = useHasCapability('wallet.evm')
   const canShareCast = useHasCapability('host.shareCast')
   const prefersHostConnector = useHasCapability('host.readySignal')
+  const hasSafeArea = useHasCapability('host.safeArea')
 
   const [inspectedAddress, setInspectedAddress] = useState<Address | null>(null)
   const [connectError, setConnectError] = useState<string | null>(null)
@@ -133,6 +150,7 @@ export function SweeperApp() {
   const [screen, setScreen] = useState<AppScreen>('scanning')
   const [showEditSheet, setShowEditSheet] = useState(false)
   const [showSettingsSheet, setShowSettingsSheet] = useState(false)
+  const [showSafetySheet, setShowSafetySheet] = useState(false)
 
   const [tokens, setTokens] = useState<TokenBalance[]>([])
   const [isScanning, setIsScanning] = useState(false)
@@ -147,6 +165,7 @@ export function SweeperApp() {
   const [skippedQuotes, setSkippedQuotes] = useState<Map<string, TokenQuoteResult>>(() => new Map())
   const [isQuoting, setIsQuoting] = useState(false)
   const [quoteError, setQuoteError] = useState<string | null>(null)
+  const [quoteRefreshNonce, setQuoteRefreshNonce] = useState(0)
 
   const [txError, setTxError] = useState<string | null>(null)
   const [awaitingSignature, setAwaitingSignature] = useState(false)
@@ -248,6 +267,7 @@ export function SweeperApp() {
       setBatchQuote(null)
       setSkippedQuotes(new Map())
       setQuoteError(null)
+      setQuoteRefreshNonce(0)
       setSelectedAddresses([])
       setTxError(null)
       setBatchId(null)
@@ -291,7 +311,6 @@ export function SweeperApp() {
                 decimals: t.decimals,
               })),
               tokenOut: meta.tokenOutAddress,
-              sweeperAddress: DUST_SWEEPER_ADDRESS,
               slippageBps: slippageForScan,
             }),
           })
@@ -316,7 +335,7 @@ export function SweeperApp() {
             setBatchQuote(quoteData)
             setSelectedAddresses(routableAddrs)
 
-            const dedupKey = `${routableAddrs.join(',')}|${meta.tokenOutAddress.toLowerCase()}|${slippageForScan}`
+            const dedupKey = `${routableAddrs.join(',')}|${meta.tokenOutAddress.toLowerCase()}|${slippageForScan}|0`
             skipNextQuoteKeyRef.current = dedupKey
 
             setScreen(routableAddrs.length > 0 ? 'found' : 'clean')
@@ -419,7 +438,7 @@ export function SweeperApp() {
     const requestKey = `${selectedTokenObjects
       .slice(0, MAX_BATCH_TOKENS)
       .map((t) => t.address.toLowerCase())
-      .join(',')}|${outputMeta.tokenOutAddress.toLowerCase()}|${slippageBps}`
+      .join(',')}|${outputMeta.tokenOutAddress.toLowerCase()}|${slippageBps}|${quoteRefreshNonce}`
 
     if (skipNextQuoteKeyRef.current === requestKey) {
       skipNextQuoteKeyRef.current = null
@@ -443,7 +462,6 @@ export function SweeperApp() {
               decimals: t.decimals,
             })),
             tokenOut: outputMeta.tokenOutAddress,
-            sweeperAddress: DUST_SWEEPER_ADDRESS,
             slippageBps,
           }),
         })
@@ -474,7 +492,7 @@ export function SweeperApp() {
         if (failedKeys.length > 0 && data.quotableCount > 0) {
           const failedSet = new Set(failedKeys)
           const filtered = selectedAddresses.filter((addr) => !failedSet.has(addr))
-          const nextKey = `${filtered.join(',')}|${outputMeta.tokenOutAddress.toLowerCase()}|${slippageBps}`
+          const nextKey = `${filtered.join(',')}|${outputMeta.tokenOutAddress.toLowerCase()}|${slippageBps}|${quoteRefreshNonce}`
           skipNextQuoteKeyRef.current = nextKey
           setSelectedAddresses(filtered)
         }
@@ -497,6 +515,7 @@ export function SweeperApp() {
   }, [
     isScanning,
     outputMeta.tokenOutAddress,
+    quoteRefreshNonce,
     screen,
     selectedAddresses,
     selectedTokenObjects,
@@ -541,8 +560,11 @@ export function SweeperApp() {
 
       let realizedCount = pending?.count ?? 0
       let realizedSkipped = 0
+      let realizedFailedRefunds = 0
       let realizedAmountLabel = pending?.amountLabel ?? '0'
       let realizedAmountRaw = pending?.amountRaw ?? 0
+      let realizedUsdValue = pending?.usdValue ?? 0
+      let realizedUsdLabel = pending?.usdLabel ?? '$0.00'
 
       if (pending && IS_SWEEPER_DEPLOYED) {
         for (const receipt of receipts) {
@@ -569,10 +591,19 @@ export function SweeperApp() {
                 )
                 if (Number.isFinite(parsedHuman) && parsedHuman > 0) {
                   realizedAmountRaw = parsedHuman
+                  if (pending.amountRaw > 0 && pending.usdValue > 0) {
+                    const scaledUsd = pending.usdValue * (parsedHuman / pending.amountRaw)
+                    if (Number.isFinite(scaledUsd) && scaledUsd > 0) {
+                      realizedUsdValue = scaledUsd
+                      realizedUsdLabel = formatUsd(scaledUsd)
+                    }
+                  }
                 }
+              } else if (decoded.eventName === 'RefundFailed') {
+                realizedFailedRefunds += 1
               }
             } catch {
-              // Ignore non-Swept logs.
+              // Ignore unrelated logs.
             }
           }
         }
@@ -581,10 +612,11 @@ export function SweeperApp() {
       const summary: SweepReceiptSummary = {
         count: Math.max(1, realizedCount),
         skippedCount: realizedSkipped,
+        failedRefundCount: realizedFailedRefunds,
         amountLabel: realizedAmountLabel,
         amountRaw: realizedAmountRaw,
-        usdLabel: pending?.usdLabel ?? '$0.00',
-        usdValue: pending?.usdValue ?? 0,
+        usdLabel: realizedUsdLabel,
+        usdValue: realizedUsdValue,
         asset: pending?.asset ?? outputAsset,
         durationSec: elapsedSec,
         txHash,
@@ -710,8 +742,57 @@ export function SweeperApp() {
   }
 
   async function handleExecuteSweep() {
-    if (!canUseEvmWallet || !IS_SWEEPER_DEPLOYED || !batchQuote || executableQuotes.length === 0) {
+    if (
+      !canUseEvmWallet ||
+      !IS_SWEEPER_DEPLOYED ||
+      !isConnected ||
+      !connectedAddress ||
+      isReadOnlyInspect ||
+      isWrongChain ||
+      isQuoting ||
+      !batchQuote ||
+      executableQuotes.length === 0
+    ) {
       return
+    }
+
+    const quotedAtMs = Date.parse(batchQuote.quotedAt)
+    if (!Number.isFinite(quotedAtMs) || Date.now() - quotedAtMs > QUOTE_MAX_AGE_MS) {
+      setTxError('Quote expired. Refreshing live routes…')
+      setQuoteRefreshNonce((n) => n + 1)
+      return
+    }
+
+    if (batchQuote.tokenOut.toLowerCase() !== outputMeta.tokenOutAddress.toLowerCase()) {
+      setTxError('Quote output asset mismatch. Refreshing routes…')
+      setQuoteRefreshNonce((n) => n + 1)
+      return
+    }
+
+    const tokenLookup = new Map(tokens.map((t) => [t.address.toLowerCase(), t]))
+    for (const q of executableQuotes) {
+      const key = q.tokenIn.toLowerCase()
+      const matched = tokenLookup.get(key)
+      if (!selectedSet.has(key) || !matched || q.amountIn !== matched.rawBalance) {
+        setTxError('Quote no longer matches selected token balances. Refreshing…')
+        setQuoteRefreshNonce((n) => n + 1)
+        return
+      }
+      if (q.routerAddress?.toLowerCase() !== KYBERSWAP_ROUTER_V2.toLowerCase()) {
+        setTxError('Quote router does not match whitelisted KyberSwap router.')
+        return
+      }
+      const calldataErr = verifyKyberSwapCalldata(q.swapData, {
+        tokenIn: q.tokenIn,
+        tokenOut: outputMeta.tokenOutAddress,
+        amountIn: BigInt(q.amountIn),
+        recipient: DUST_SWEEPER_ADDRESS,
+        minAmountOut: BigInt(q.minAmountOut),
+      })
+      if (calldataErr) {
+        setTxError(`Blocked unsafe route: ${calldataErr}`)
+        return
+      }
     }
 
     triggerHaptic('light')
@@ -727,7 +808,6 @@ export function SweeperApp() {
     )
     const amountRaw = Number(formatUnits(BigInt(batchQuote.netOut), batchQuote.tokenOutDecimals))
 
-    const tokenLookup = new Map(tokens.map((t) => [t.address.toLowerCase(), t]))
     const sweptTokens = executableQuotes
       .map((q) => tokenLookup.get(q.tokenIn.toLowerCase()))
       .filter((t): t is TokenBalance => Boolean(t))
@@ -749,14 +829,56 @@ export function SweeperApp() {
     setScreen('sweeping')
 
     try {
-      const approveCalls = executableQuotes.map((q) => ({
-        to: q.tokenIn,
-        data: encodeFunctionData({
-          abi: ERC20_ABI,
-          functionName: 'approve',
-          args: [DUST_SWEEPER_ADDRESS, BigInt(q.amountIn)],
-        }),
-      }))
+      // Inspect existing allowances so USDT-like tokens that forbid non-zero -> non-zero approve
+      // reset cleanly to 0 first, and already-sufficient allowances are skipped.
+      let existingAllowances: bigint[] = executableQuotes.map(() => 0n)
+      try {
+        const allowanceResults = await basePublicClient.multicall({
+          allowFailure: true,
+          contracts: executableQuotes.map((q) => ({
+            address: q.tokenIn,
+            abi: ERC20_ABI,
+            functionName: 'allowance' as const,
+            args: [connectedAddress, DUST_SWEEPER_ADDRESS] as const,
+          })),
+        })
+        existingAllowances = allowanceResults.map((res) =>
+          res.status === 'success' && typeof res.result === 'bigint' ? res.result : 0n,
+        )
+      } catch {
+        // Fall back to direct exact approvals if allowance read fails.
+      }
+
+      const approveCalls: Array<{ to: Address; data: Hex }> = []
+      for (let i = 0; i < executableQuotes.length; i++) {
+        const q = executableQuotes[i]
+        const needed = BigInt(q.amountIn)
+        const current = existingAllowances[i] ?? 0n
+        if (current >= needed) continue
+        if (current > 0n) {
+          approveCalls.push({
+            to: q.tokenIn,
+            data: encodeFunctionData({
+              abi: ERC20_ABI,
+              functionName: 'approve',
+              args: [DUST_SWEEPER_ADDRESS, 0n],
+            }),
+          })
+        }
+        approveCalls.push({
+          to: q.tokenIn,
+          data: encodeFunctionData({
+            abi: ERC20_ABI,
+            functionName: 'approve',
+            args: [DUST_SWEEPER_ADDRESS, needed],
+          }),
+        })
+      }
+
+      // Per-order `minAmountOut` is enforced atomically in `DustSweeper.swapStep`.
+      // For multi-token batches, pass `minTotalOut = 0n` so skipping a single honeypot/failing
+      // token refunds it cleanly instead of reverting the whole batch with `SlippageExceeded`.
+      const onchainMinTotalOut = executableQuotes.length === 1 ? BigInt(batchQuote.minTotalOut) : 0n
 
       const sweepCall = {
         to: DUST_SWEEPER_ADDRESS,
@@ -771,15 +893,26 @@ export function SweeperApp() {
               swapData: q.swapData,
             })),
             outputMeta.tokenOutAddress,
-            BigInt(batchQuote.minTotalOut),
+            onchainMinTotalOut,
             outputMeta.unwrapToNative,
           ],
         }),
+        ...(BASE_BUILDER_DATA_SUFFIX ? { dataSuffix: BASE_BUILDER_DATA_SUFFIX } : {}),
       }
 
       const result = await sendCallsAsync({
         chainId: base.id,
         calls: [...approveCalls, sweepCall],
+        ...(BASE_BUILDER_DATA_SUFFIX
+          ? {
+              capabilities: {
+                dataSuffix: {
+                  value: BASE_BUILDER_DATA_SUFFIX,
+                  optional: true,
+                },
+              },
+            }
+          : {}),
         experimental_fallback: true,
       })
 
@@ -814,72 +947,121 @@ export function SweeperApp() {
     }
   }
 
-  // While Farcaster host is resolving or auto-connecting, avoid flashing the browser landing screen.
+  const selectedUsdTotal = selectedTokenObjects.reduce((sum, t) => sum + (t.usdValue ?? 0), 0)
+  const hiddenAboveFilterCount = Math.max(0, nonTargetTokens.length - thresholdTokens.length)
+  const effectiveFeeBps = batchQuote?.feeBps ?? FEE_BPS
+  const unverifiedPriceCount = executableQuotes.filter((q) => q.priceCrossChecked === false).length
+
+  const footerContracts = [
+    ...(IS_SWEEPER_DEPLOYED ? [{ label: 'DustSweeper', address: DUST_SWEEPER_ADDRESS }] : []),
+    { label: 'KyberSwap Router', address: KYBERSWAP_ROUTER_V2 },
+    { label: 'Permit2', address: PERMIT2_ADDRESS },
+  ]
+
+  let primaryContent: React.ReactNode
   if (!activeAddress) {
-    if (!farcaster.ready || (farcaster.isMiniApp && isConnecting)) {
-      return <ScanScreen phase="connecting" />
-    }
-    return (
-      <BrowserLanding
-        canUseEvmWallet={canUseEvmWallet}
+    primaryContent =
+      !farcaster.ready || (farcaster.isMiniApp && isConnecting) ? (
+        <ScanScreen phase="connecting" />
+      ) : (
+        <BrowserLanding
+          canUseEvmWallet={canUseEvmWallet}
+          isConnecting={isConnecting}
+          connectError={connectError}
+          onConnectWallet={handleConnectWallet}
+          onTryDemo={handleTryDemo}
+          onInspectAddress={handleInspectAddress}
+        />
+      )
+  } else if (screen === 'scanning') {
+    primaryContent = <ScanScreen phase="scanning" address={activeAddress} />
+  } else if (screen === 'sweeping') {
+    primaryContent = (
+      <SweepProgress
+        tokens={selectedTokenObjects}
+        outputAsset={outputAsset}
+        awaitingSignature={awaitingSignature}
+        isMiniApp={farcaster.isMiniApp}
+      />
+    )
+  } else if (screen === 'success' && lastSweepSummary) {
+    primaryContent = (
+      <SweepResult
+        address={activeAddress}
+        username={farcaster.username}
+        pfpUrl={farcaster.pfpUrl}
+        summary={lastSweepSummary}
+        stats={sweepStats}
+        isMiniApp={farcaster.isMiniApp}
+        isAddedMiniApp={isAddedMiniApp}
+        canShareCast={canShareCast || farcaster.isMiniApp}
+        onCast={handleCastSweep}
+        onAddMiniApp={() => void handleAddMiniApp()}
+        onDone={handleDoneAfterSuccess}
+      />
+    )
+  } else if (screen === 'clean') {
+    primaryContent = (
+      <CleanScreen
+        address={activeAddress}
+        username={farcaster.username}
+        isPreview={isReadOnlyInspect}
+        isMiniApp={farcaster.isMiniApp}
+        isAddedMiniApp={isAddedMiniApp}
+        canShareCast={canShareCast || farcaster.isMiniApp}
+        hiddenAboveFilterCount={hiddenAboveFilterCount}
+        isScanning={isScanning}
+        onShowAllTokens={handleShowAllFromClean}
+        onRescan={() => void scanWallet(activeAddress, outputAsset, slippageBps)}
+        onAddMiniApp={() => void handleAddMiniApp()}
+        onCast={handleCastSweep}
+      />
+    )
+  } else {
+    primaryContent = (
+      <DustSummary
+        address={activeAddress}
+        isPreview={isReadOnlyInspect}
+        isConnected={isConnected}
         isConnecting={isConnecting}
-        connectError={connectError}
+        isWrongChain={isWrongChain}
+        isSwitching={isSwitching}
+        canUseEvmWallet={canUseEvmWallet}
+        outputAsset={outputAsset}
+        slippageBps={slippageBps}
+        onChangeOutputAsset={handleChangeOutputAsset}
+        selectedTokens={selectedTokenObjects}
+        skippedCount={skippedEntries.length}
+        batchQuote={batchQuote}
+        isQuoting={isQuoting}
+        executableCount={executableQuotes.length}
+        unverifiedPriceCount={unverifiedPriceCount}
+        errorMessage={txError ?? scanError ?? quoteError}
+        onOpenEdit={() => {
+          triggerHaptic('light')
+          setShowEditSheet(true)
+        }}
+        onOpenSettings={() => {
+          triggerHaptic('light')
+          setShowSettingsSheet(true)
+        }}
+        onExitPreview={handleExitPreview}
         onConnectWallet={handleConnectWallet}
-        onTryDemo={handleTryDemo}
-        onInspectAddress={handleInspectAddress}
+        onSwitchChain={() => switchChain({ chainId: base.id })}
+        onSweep={() => void handleExecuteSweep()}
+        onRetryScan={
+          scanError ? () => void scanWallet(activeAddress, outputAsset, slippageBps) : undefined
+        }
       />
     )
   }
 
-  const selectedUsdTotal = selectedTokenObjects.reduce((sum, t) => sum + (t.usdValue ?? 0), 0)
-  const hiddenAboveFilterCount = Math.max(0, nonTargetTokens.length - thresholdTokens.length)
-
   return (
-    <>
-      {screen === 'scanning' ? (
-        <ScanScreen phase="scanning" />
-      ) : screen === 'sweeping' ? (
-        <SweepProgress
-          tokens={selectedTokenObjects}
-          outputAsset={outputAsset}
-          awaitingSignature={awaitingSignature}
-          isMiniApp={farcaster.isMiniApp}
-        />
-      ) : screen === 'success' && lastSweepSummary ? (
-        <SweepResult
-          address={activeAddress}
-          username={farcaster.username}
-          pfpUrl={farcaster.pfpUrl}
-          summary={lastSweepSummary}
-          stats={sweepStats}
-          isMiniApp={farcaster.isMiniApp}
-          isAddedMiniApp={isAddedMiniApp}
-          canShareCast={canShareCast || farcaster.isMiniApp}
-          onCast={handleCastSweep}
-          onAddMiniApp={() => void handleAddMiniApp()}
-          onDone={handleDoneAfterSuccess}
-        />
-      ) : screen === 'clean' ? (
-        <CleanScreen
-          address={activeAddress}
-          username={farcaster.username}
-          pfpUrl={farcaster.pfpUrl}
-          isPreview={isReadOnlyInspect}
-          isMiniApp={farcaster.isMiniApp}
-          isAddedMiniApp={isAddedMiniApp}
-          canShareCast={canShareCast || farcaster.isMiniApp}
-          hiddenAboveFilterCount={hiddenAboveFilterCount}
-          isScanning={isScanning}
-          onShowAllTokens={handleShowAllFromClean}
-          onRescan={() => void scanWallet(activeAddress, outputAsset, slippageBps)}
-          onAddMiniApp={() => void handleAddMiniApp()}
-          onCast={handleCastSweep}
-          onExitPreview={handleExitPreview}
-          onOpenSettings={() => setShowSettingsSheet(true)}
-        />
-      ) : (
-        <DustSummary
-          address={activeAddress}
+    <SurfaceFrame
+      className="vault-backdrop flex min-h-screen flex-col"
+      header={
+        <VaultHeader
+          activeAddress={activeAddress}
           username={farcaster.username}
           pfpUrl={farcaster.pfpUrl}
           isPreview={isReadOnlyInspect}
@@ -888,66 +1070,143 @@ export function SweeperApp() {
           isWrongChain={isWrongChain}
           isSwitching={isSwitching}
           canUseEvmWallet={canUseEvmWallet}
-          outputAsset={outputAsset}
-          onChangeOutputAsset={handleChangeOutputAsset}
-          selectedTokens={selectedTokenObjects}
-          skippedCount={skippedEntries.length}
-          batchQuote={batchQuote}
-          isQuoting={isQuoting}
-          executableCount={executableQuotes.length}
-          errorMessage={txError ?? scanError ?? quoteError}
-          onOpenEdit={() => {
-            triggerHaptic('light')
-            setShowEditSheet(true)
-          }}
-          onOpenSettings={() => {
-            triggerHaptic('light')
-            setShowSettingsSheet(true)
-          }}
-          onExitPreview={handleExitPreview}
           onConnectWallet={handleConnectWallet}
           onSwitchChain={() => switchChain({ chainId: base.id })}
-          onSweep={() => void handleExecuteSweep()}
-          onRetryScan={
-            scanError ? () => void scanWallet(activeAddress, outputAsset, slippageBps) : undefined
+          onExitPreview={activeAddress ? handleExitPreview : undefined}
+          onOpenSettings={
+            activeAddress
+              ? () => {
+                  triggerHaptic('light')
+                  setShowSettingsSheet(true)
+                }
+              : undefined
           }
         />
-      )}
+      }
+    >
+      <SafeArea
+        edges={hasSafeArea ? ['bottom', 'start', 'end'] : []}
+        className="flex min-w-0 flex-1 flex-col"
+      >
+        <main className="mx-auto w-full max-w-6xl min-w-0 flex-1 px-3.5 py-3 sm:px-6 sm:py-6 lg:pt-12 lg:pb-12">
+          <div className="mb-8 hidden max-w-2xl lg:mb-10 lg:block">
+            <h1 className="text-[36px] leading-[1.15] font-semibold tracking-[-0.03em] text-balance text-foreground">
+              Consolidate Base dust in one transaction.
+            </h1>
+            <p className="mt-3 max-w-[60ch] text-[15px] leading-relaxed text-muted-foreground text-pretty">
+              Batch up to {MAX_BATCH_TOKENS} leftover ERC-20 tokens into native ETH or USDC. Zero
+              custody, automatic honeypot skipping, {(effectiveFeeBps / 100).toFixed(2)}% only on
+              delivered output.
+            </p>
+          </div>
 
-      <TokenSheet
-        open={showEditSheet}
-        threshold={threshold}
-        onChangeThreshold={handleChangeThreshold}
-        selectableTokens={selectableTokens}
-        skippedEntries={skippedEntries}
-        selectedSet={selectedSet}
-        selectedCount={selectedTokenObjects.length}
-        selectedUsdTotal={selectedUsdTotal}
-        onToggleToken={handleToggleToken}
-        onClose={() => setShowEditSheet(false)}
-      />
+          <div className="mx-auto grid w-full max-w-lg grid-cols-1 items-start gap-3 lg:max-w-none lg:grid-cols-12 lg:gap-6">
+            <div className="min-w-0 space-y-3 lg:col-span-7">
+              {primaryContent}
 
-      <SettingsSheet
-        open={showSettingsSheet}
+              {/* Mobile / Mini App single-line verifiable safety bar -> opens SafetySheet */}
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('light')
+                  setShowSafetySheet(true)
+                }}
+                className="vault-panel flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-[12px] transition-colors hover:bg-secondary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:hidden"
+              >
+                <span className="inline-flex min-w-0 items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+                  <span className="truncate font-medium text-foreground">
+                    Zero custody · Ownerless · Verify contract
+                  </span>
+                </span>
+                <ChevronRight
+                  className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+
+            <div className="hidden min-w-0 flex-col gap-5 lg:col-span-5 lg:flex lg:gap-6">
+              <SafetyPanel isMiniApp={farcaster.isMiniApp} feeBps={effectiveFeeBps} />
+              {activeAddress && screen === 'clean' && (
+                <ZLimitPromo variant="card" context="clean" isMiniApp={farcaster.isMiniApp} />
+              )}
+            </div>
+          </div>
+        </main>
+
+        <footer className="hidden border-t border-border lg:block">
+          <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-6 text-[12.5px] text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <p>zSweep by zyncdin · Ownerless, zero-custody dust consolidation on Base</p>
+            <ul className="flex flex-wrap gap-x-5 gap-y-1.5">
+              {footerContracts.map((c) => (
+                <li key={c.label}>
+                  {c.label}{' '}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void openExternalUrl(
+                        `https://basescan.org/address/${c.address}`,
+                        farcaster.isMiniApp,
+                      )
+                    }
+                    className="num cursor-pointer text-foreground underline decoration-border-strong hover:decoration-foreground"
+                  >
+                    {shortenAddress(c.address, 4)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </footer>
+      </SafeArea>
+
+      <SafetySheet
+        open={showSafetySheet}
         isMiniApp={farcaster.isMiniApp}
-        isAddedMiniApp={isAddedMiniApp}
-        isConnected={isConnected}
-        isScanning={isScanning}
-        slippageBps={slippageBps}
-        onChangeSlippage={(bps) => {
-          triggerHaptic('selection')
-          setSlippageBps(bps)
-        }}
-        onRescan={() => void scanWallet(activeAddress, outputAsset, slippageBps)}
-        onInspectAddress={handleInspectAddress}
-        onInspectDemo={handleTryDemo}
-        onAddMiniApp={() => void handleAddMiniApp()}
-        onDisconnect={() => {
-          disconnect()
-          setInspectedAddress(null)
-        }}
-        onClose={() => setShowSettingsSheet(false)}
+        feeBps={effectiveFeeBps}
+        onClose={() => setShowSafetySheet(false)}
       />
-    </>
+
+      {activeAddress && (
+        <>
+          <TokenSheet
+            open={showEditSheet}
+            threshold={threshold}
+            onChangeThreshold={handleChangeThreshold}
+            selectableTokens={selectableTokens}
+            skippedEntries={skippedEntries}
+            selectedSet={selectedSet}
+            selectedCount={selectedTokenObjects.length}
+            selectedUsdTotal={selectedUsdTotal}
+            onToggleToken={handleToggleToken}
+            onClose={() => setShowEditSheet(false)}
+          />
+
+          <SettingsSheet
+            open={showSettingsSheet}
+            isMiniApp={farcaster.isMiniApp}
+            isAddedMiniApp={isAddedMiniApp}
+            isConnected={isConnected}
+            isScanning={isScanning}
+            slippageBps={slippageBps}
+            feeBps={effectiveFeeBps}
+            onChangeSlippage={(bps) => {
+              triggerHaptic('selection')
+              setSlippageBps(bps)
+            }}
+            onRescan={() => void scanWallet(activeAddress, outputAsset, slippageBps)}
+            onInspectAddress={handleInspectAddress}
+            onInspectDemo={handleTryDemo}
+            onAddMiniApp={() => void handleAddMiniApp()}
+            onDisconnect={() => {
+              disconnect()
+              setInspectedAddress(null)
+            }}
+            onClose={() => setShowSettingsSheet(false)}
+          />
+        </>
+      )}
+    </SurfaceFrame>
   )
 }

@@ -114,6 +114,28 @@ export const DUST_SWEEPER_ABI = [
       { name: 'refundedAmount', type: 'uint256', indexed: false },
     ],
   },
+  {
+    type: 'event',
+    name: 'RefundFailed',
+    inputs: [
+      { name: 'user', type: 'address', indexed: true },
+      { name: 'tokenIn', type: 'address', indexed: true },
+      { name: 'amount', type: 'uint256', indexed: false },
+    ],
+  },
+  {
+    type: 'event',
+    name: 'AllowanceResetFailed',
+    inputs: [{ name: 'tokenIn', type: 'address', indexed: true }],
+  },
+  {
+    type: 'event',
+    name: 'FeeWaived',
+    inputs: [
+      { name: 'tokenOut', type: 'address', indexed: true },
+      { name: 'feeAmount', type: 'uint256', indexed: false },
+    ],
+  },
 ] as const
 
 export const ERC20_ABI = [

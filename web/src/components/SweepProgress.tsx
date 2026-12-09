@@ -1,10 +1,9 @@
 'use client'
 
-import { SafeArea } from '@zyncdin/ui'
-import type { CSSProperties } from 'react'
+import { CheckCircle2, Clock, Loader2, ShieldCheck } from 'lucide-react'
 import type { OutputAsset, TokenBalance } from '@/lib/types'
-import { EthGlyph } from './BrandGlyphs'
-import { TokenAvatar } from './TokenAvatar'
+import { AssetCoin } from './BrandGlyphs'
+import { TokenStack } from './TokenAvatar'
 import { ZLimitPromo } from './ZLimitPromo'
 
 export interface SweepProgressProps {
@@ -20,81 +19,107 @@ export function SweepProgress({
   awaitingSignature,
   isMiniApp,
 }: SweepProgressProps) {
-  const orbitTokens = tokens.slice(0, 12)
-  const count = Math.max(1, orbitTokens.length)
-
   return (
-    <div className="flex min-h-dvh flex-1 flex-col">
-      <SafeArea edges={['top', 'start', 'end']} className="flex flex-1 flex-col">
-        <div className="flex flex-1 flex-col items-center justify-center px-5 pb-32 text-center">
-          <div className="relative mb-5 h-[250px] w-[250px]">
-            <span
-              aria-hidden="true"
-              className="zs-spin-slow absolute inset-[18px] rounded-full border border-dashed border-[#67e8f9]/20"
-            />
-
-            {orbitTokens.map((token, idx) => {
-              const angle = `${Math.round((idx * 360) / count)}deg`
-              const delay = `${(-idx * 0.19).toFixed(2)}s`
-              const style = {
-                '--zs-angle': angle,
-                '--zs-radius': '106px',
-                '--zs-delay': delay,
-              } as CSSProperties
-
-              return (
-                <span
-                  key={token.address}
-                  aria-hidden="true"
-                  style={style}
-                  className="zs-suck-orb absolute top-1/2 left-1/2"
-                >
-                  <TokenAvatar symbol={token.symbol} iconUrl={token.iconUrl} size={28} />
-                </span>
-              )
-            })}
-
-            {outputAsset === 'ETH' ? (
-              <span
-                aria-hidden="true"
-                style={{
-                  background: 'radial-gradient(circle at 30% 28%, #b8c0ff, #6266ea 55%, #2f3290)',
-                  boxShadow: '0 0 0 6px rgba(99, 102, 241, 0.12), 0 0 70px rgba(99, 102, 241, 0.7)',
-                }}
-                className="zs-throb absolute top-1/2 left-1/2 z-[2] -mt-[44px] -ml-[44px] flex h-[88px] w-[88px] items-center justify-center rounded-full text-white"
-              >
-                <EthGlyph size={40} />
-              </span>
-            ) : (
-              <span
-                aria-hidden="true"
-                style={{
-                  background: 'radial-gradient(circle at 30% 28%, #9cc5ff, #2775CA 55%, #174a85)',
-                  boxShadow: '0 0 0 6px rgba(39, 117, 202, 0.14), 0 0 70px rgba(39, 117, 202, 0.7)',
-                }}
-                className="zs-throb absolute top-1/2 left-1/2 z-[2] -mt-[44px] -ml-[44px] flex h-[88px] w-[88px] items-center justify-center rounded-full font-mono text-[34px] font-bold text-white"
-              >
-                $
-              </span>
-            )}
+    <div className="space-y-5">
+      <section
+        role="status"
+        aria-busy="true"
+        aria-label={awaitingSignature ? 'Waiting for wallet signature' : 'Confirming sweep on Base'}
+        className="vault-panel rounded-2xl"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border px-4 py-3.5 sm:px-6 sm:py-5">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary-soft text-primary-soft-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            </div>
+            <div>
+              <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-card-foreground">
+                {awaitingSignature ? 'Confirm batch in your wallet' : 'Settling batch on Base…'}
+              </h2>
+              <p className="mt-0.5 text-[13px] text-muted-foreground">
+                {awaitingSignature
+                  ? 'Review the exact-amount approvals and sweep call in your wallet prompt.'
+                  : 'Waiting for Base block confirmation (~2 seconds).'}
+              </p>
+            </div>
           </div>
 
-          <h1 className="zs-display text-[30px] font-extrabold leading-[1.1] tracking-[-0.03em] text-[#eef1f7]">
-            Sweeping…
-          </h1>
-          <p className="mt-2 text-[14.5px] text-[#8b93a7]">
-            {awaitingSignature ? 'Confirm in wallet' : '~2s on Base'}
-          </p>
+          <div className="inline-flex items-center gap-2 rounded-xl border border-border bg-background/70 px-3 py-1.5 text-[12.5px] font-medium text-foreground">
+            <AssetCoin asset={outputAsset} size={18} />
+            <span>Receiving {outputAsset}</span>
+          </div>
         </div>
-      </SafeArea>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-[430px]">
-        <SafeArea edges={['bottom']} className="zs-dock-fade">
-          <div className="px-5 pt-5 pb-6">
-            <ZLimitPromo variant="slim" context="sweeping" isMiniApp={isMiniApp} />
+        <div className="space-y-3.5 p-4 sm:space-y-5 sm:p-6">
+          <div className="vault-well flex items-center justify-between gap-3 rounded-xl p-4">
+            <div className="flex items-center gap-3">
+              <TokenStack
+                items={tokens.map((t) => ({
+                  id: t.address,
+                  symbol: t.symbol,
+                  iconUrl: t.iconUrl,
+                }))}
+                maxVisible={5}
+                size={28}
+              />
+              <div>
+                <p className="text-[13.5px] font-semibold text-foreground">
+                  Sweeping {tokens.length} {tokens.length === 1 ? 'token' : 'tokens'}
+                </p>
+                <p className="text-[12px] text-muted-foreground">
+                  Consolidating into {outputAsset} via KyberSwap v2
+                </p>
+              </div>
+            </div>
           </div>
-        </SafeArea>
-      </div>
+
+          {/* 2-step execution timeline */}
+          <ol className="divide-y divide-border rounded-xl border border-border bg-background/40 text-[13px]">
+            <li className="flex items-center justify-between gap-3 px-4 py-3">
+              <div className="flex items-center gap-2.5">
+                {awaitingSignature ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
+                ) : (
+                  <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
+                )}
+                <span className="font-medium text-foreground">1. Wallet signature</span>
+              </div>
+              <span className="text-[12px] text-muted-foreground">
+                {awaitingSignature ? 'Waiting…' : 'Signed'}
+              </span>
+            </li>
+
+            <li className="flex items-center justify-between gap-3 px-4 py-3">
+              <div className="flex items-center gap-2.5">
+                {awaitingSignature ? (
+                  <Clock className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                ) : (
+                  <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
+                )}
+                <span
+                  className={
+                    awaitingSignature ? 'text-muted-foreground' : 'font-medium text-foreground'
+                  }
+                >
+                  2. On-chain settlement on Base
+                </span>
+              </div>
+              <span className="text-[12px] text-muted-foreground">
+                {awaitingSignature ? 'Pending' : 'Confirming…'}
+              </span>
+            </li>
+          </ol>
+
+          <div className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+            <span>
+              Each swap runs isolated on-chain. Any failing token is refunded automatically.
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <ZLimitPromo variant="slim" context="sweeping" isMiniApp={isMiniApp} />
     </div>
   )
 }

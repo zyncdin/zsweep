@@ -50,6 +50,8 @@ export interface ExpectedKyberSwap {
   tokenOut: Address
   amountIn: bigint
   recipient: Address
+  /** Expected minimum output (slippage-adjusted); router minReturnAmount must be within 2% of this floor. */
+  minAmountOut?: bigint
 }
 
 const eq = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
@@ -78,6 +80,23 @@ export function verifyKyberSwapCalldata(data: Hex, expected: ExpectedKyberSwap):
   if (desc.feeReceivers.length > 0 || desc.feeAmounts.some((fee) => fee > 0n)) {
     return 'Calldata contains unexpected fee receivers'
   }
+  if (desc.srcReceivers.length !== desc.srcAmounts.length) {
+    return 'Calldata source receiver arrays are mismatched'
+  }
+  if (desc.srcAmounts.length > 0) {
+    const srcTotal = desc.srcAmounts.reduce((sum, amt) => sum + amt, 0n)
+    if (srcTotal > desc.amount) return 'Calldata source amounts exceed input amount'
+  }
+  if (desc.permit && desc.permit !== '0x') {
+    return 'Calldata contains unexpected permit payload'
+  }
   if (desc.minReturnAmount === 0n) return 'Calldata has no minimum return'
+  if (expected.minAmountOut !== undefined && expected.minAmountOut > 0n) {
+    // Allow up to 2% rounding/build variance while rejecting near-zero or stripped floors.
+    const floor = (expected.minAmountOut * 98n) / 100n
+    if (desc.minReturnAmount < floor) {
+      return 'Calldata minimum return is below expected slippage floor'
+    }
+  }
   return null
 }

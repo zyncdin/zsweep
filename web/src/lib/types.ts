@@ -6,6 +6,7 @@ export type DustThreshold = 5 | 10 | 25 | 50 | null
 export interface SweepReceiptSummary {
   count: number
   skippedCount: number
+  failedRefundCount: number
   amountLabel: string
   amountRaw: number
   usdLabel: string
@@ -61,6 +62,8 @@ export interface TokenQuoteResult {
   swapData: Hex | null
   /** Per-order minimum output enforced on-chain by DustSweeper; set only when `status === 'ok'`. */
   minAmountOut?: string
+  /** True only when an independent DeFiLlama price cross-check validated this route. */
+  priceCrossChecked?: boolean
   reason: string | null
 }
 

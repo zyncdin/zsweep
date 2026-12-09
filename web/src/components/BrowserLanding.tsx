@@ -1,12 +1,13 @@
 'use client'
 
-import { SafeArea } from '@zyncdin/ui'
-import { Wallet } from 'lucide-react'
+import { Button } from '@zyncdin/ui'
+import { ArrowRight, Search, ShieldCheck, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { isAddress } from 'viem'
+import { DEMO_WALLET, FEE_BPS, MAX_BATCH_TOKENS } from '@/lib/config'
 import { buildOpenInFarcasterUrl } from '@/lib/farcaster'
-import { FarcasterArchGlyph } from './BrandGlyphs'
-import { ZSweepLogo } from './ZSweepLogo'
+import { shortenAddress } from '@/lib/format'
+import { AssetCoin, FarcasterArchGlyph } from './BrandGlyphs'
 
 export interface BrowserLandingProps {
   canUseEvmWallet: boolean
@@ -25,7 +26,6 @@ export function BrowserLanding({
   onTryDemo,
   onInspectAddress,
 }: BrowserLandingProps) {
-  const [showPaste, setShowPaste] = useState(false)
   const [input, setInput] = useState('')
   const [inputError, setInputError] = useState<string | null>(null)
 
@@ -41,97 +41,154 @@ export function BrowserLanding({
   }
 
   return (
-    <div className="flex min-h-dvh flex-1 flex-col">
-      <SafeArea edges={['top', 'start', 'end']} className="flex flex-1 flex-col">
-        <div className="flex flex-1 flex-col items-center justify-center px-5 pt-6 pb-56 text-center">
-          <div style={{ filter: 'drop-shadow(0 0 30px rgba(99, 102, 241, 0.55))' }}>
-            <ZSweepLogo size={72} />
-          </div>
-
-          <h1 className="zs-display mt-6 text-[32px] font-extrabold leading-[1.08] tracking-[-0.03em] text-[#eef1f7]">
-            1-tap dust sweeper
-          </h1>
-          <p className="mt-2 text-[14.5px] text-[#8b93a7]">Base · ETH or USDC</p>
-
-          {connectError && (
-            <p className="mt-4 rounded-xl border border-[#f87171]/25 bg-[#f87171]/10 px-3 py-2 text-[12px] text-[#fca5a5]">
-              {connectError}
-            </p>
-          )}
+    <section aria-labelledby="landing-panel-heading" className="vault-panel rounded-2xl">
+      {/* Header strip */}
+      <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-6 sm:py-5">
+        <div className="min-w-0">
+          <h2
+            id="landing-panel-heading"
+            className="text-[17px] font-semibold tracking-[-0.02em] text-card-foreground sm:text-[16px]"
+          >
+            <span className="lg:hidden">Consolidate Base dust.</span>
+            <span className="hidden lg:inline">Start a wallet scan</span>
+          </h2>
+          <p className="mt-0.5 text-[12.5px] text-muted-foreground sm:text-[13px]">
+            <span className="lg:hidden">
+              Up to {MAX_BATCH_TOKENS} tokens → ETH or USDC · {(FEE_BPS / 100).toFixed(2)}% on
+              output.
+            </span>
+            <span className="hidden lg:inline">
+              Read-only discovery. No signature needed to scan or quote routes.
+            </span>
+          </p>
         </div>
-      </SafeArea>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-[430px]">
-        <SafeArea edges={['bottom']} className="zs-dock-fade">
-          <div className="grid gap-2.5 px-5 pt-5 pb-6">
-            <a
-              href={buildOpenInFarcasterUrl()}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="zs-fc-btn flex h-[56px] w-full items-center justify-center gap-2 rounded-[19px] text-[16px] font-bold text-white transition active:scale-[0.985]"
-            >
-              <FarcasterArchGlyph size={18} />
-              <span>Open in Farcaster</span>
-            </a>
-
-            {canUseEvmWallet && (
-              <button
-                type="button"
-                disabled={isConnecting}
-                onClick={onConnectWallet}
-                className="flex h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[17px] border border-white/[0.13] bg-[#10131b] text-[15px] font-semibold text-[#eef1f7] transition hover:bg-[#171b26] active:scale-[0.985] disabled:opacity-50"
-              >
-                <Wallet className="h-[17px] w-[17px]" aria-hidden="true" />
-                <span>{isConnecting ? 'Connecting…' : 'Connect wallet'}</span>
-              </button>
-            )}
-
-            {showPaste ? (
-              <form onSubmit={handlePasteSubmit} className="mt-1 space-y-1.5">
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={input}
-                    onChange={(e) => {
-                      setInput(e.target.value)
-                      if (inputError) setInputError(null)
-                    }}
-                    placeholder="0x Base address"
-                    aria-label="0x Base address"
-                    className="h-10 min-w-0 flex-1 rounded-xl border border-white/[0.12] bg-[#10131b] px-3 font-mono text-[12px] text-[#eef1f7] placeholder:text-[#5d6477] focus:border-[#67e8f9]/60 focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="h-10 shrink-0 cursor-pointer rounded-xl bg-[#eef1f7] px-3.5 text-[13px] font-bold text-[#05060a]"
-                  >
-                    Scan
-                  </button>
-                </div>
-                {inputError && (
-                  <p className="px-1 text-center text-[11.5px] text-[#f87171]">{inputError}</p>
-                )}
-              </form>
-            ) : (
-              <div className="mt-1 flex items-center justify-center gap-5 text-[13px] font-semibold text-[#8b93a7]">
-                <button
-                  type="button"
-                  onClick={onTryDemo}
-                  className="cursor-pointer transition hover:text-[#eef1f7]"
-                >
-                  Try demo
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowPaste(true)}
-                  className="cursor-pointer transition hover:text-[#eef1f7]"
-                >
-                  Paste address
-                </button>
-              </div>
-            )}
-          </div>
-        </SafeArea>
+        <div className="hidden shrink-0 items-center gap-1.5 rounded-xl border border-border bg-background/70 px-3 py-1.5 text-[12.5px] font-medium text-muted-foreground sm:flex">
+          <AssetCoin asset="ETH" size={18} />
+          <AssetCoin asset="USDC" size={18} />
+          <span className="ml-1 text-foreground">ETH or USDC</span>
+        </div>
       </div>
-    </div>
+
+      <div className="space-y-3.5 p-4 sm:space-y-5 sm:p-6">
+        {/* Primary wallet & Farcaster actions */}
+        <div className="space-y-2">
+          {canUseEvmWallet && (
+            <Button
+              type="button"
+              variant="primary"
+              size="lg"
+              fullWidth
+              isPending={isConnecting}
+              onPress={onConnectWallet}
+              className="font-semibold"
+            >
+              <Wallet aria-hidden="true" />
+              <span>{isConnecting ? 'Connecting wallet…' : 'Connect Base wallet'}</span>
+            </Button>
+          )}
+
+          <a
+            href={buildOpenInFarcasterUrl()}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-[calc(var(--radius)*1.15)] border border-border-strong bg-card px-4 text-[13.5px] font-medium text-card-foreground shadow-raised transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:h-11 sm:text-[14px]"
+          >
+            <FarcasterArchGlyph size={14} className="text-primary-soft-foreground" />
+            <span>Open in Farcaster</span>
+          </a>
+        </div>
+
+        {connectError && (
+          <div
+            role="alert"
+            className="rounded-xl border border-destructive/35 bg-destructive-soft px-3 py-2 text-[12.5px] text-destructive-soft-foreground"
+          >
+            {connectError}
+          </div>
+        )}
+
+        {/* Read-only wallet inspection */}
+        <div className="vault-well rounded-xl p-3 sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="inspect-address"
+              className="text-[12.5px] font-medium text-foreground sm:text-[13px]"
+            >
+              Inspect any Base wallet
+            </label>
+            <button
+              type="button"
+              onClick={onTryDemo}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-medium text-primary-soft-foreground transition-colors hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:text-[12.5px]"
+            >
+              <span>Inspect sample ({shortenAddress(DEMO_WALLET, 4)})</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+
+          <form onSubmit={handlePasteSubmit} className="mt-2.5 space-y-1.5">
+            <div className="flex gap-2">
+              <div className="relative min-w-0 flex-1">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <input
+                  id="inspect-address"
+                  type="text"
+                  value={input}
+                  onChange={(e) => {
+                    setInput(e.target.value)
+                    if (inputError) setInputError(null)
+                  }}
+                  placeholder="Paste 0x Base address"
+                  className="num h-9 w-full rounded-lg border border-border bg-background/85 pr-3 pl-8.5 text-[12.5px] text-foreground outline-none placeholder:font-sans placeholder:text-muted-foreground/75 focus:border-primary/60 sm:h-10 sm:text-[13px]"
+                />
+              </div>
+              <Button type="submit" variant="secondary" size="sm" className="h-9 shrink-0 sm:h-10">
+                <span>Scan</span>
+              </Button>
+            </div>
+
+            {inputError && (
+              <p role="alert" className="text-[12px] text-warning">
+                {inputError}
+              </p>
+            )}
+          </form>
+        </div>
+
+        {/* Concise workflow overview (desktop only to keep mobile within 375x667) */}
+        <dl className="hidden grid-cols-3 gap-3 border-t border-border pt-4 text-[12.5px] lg:grid">
+          <div className="space-y-0.5">
+            <dt className="font-medium text-foreground">1. Scan &amp; filter</dt>
+            <dd className="leading-relaxed text-muted-foreground">
+              Finds ERC-20 dust and automatically filters illiquid or scam tokens.
+            </dd>
+          </div>
+          <div className="space-y-0.5">
+            <dt className="font-medium text-foreground">2. Verify exact quote</dt>
+            <dd className="leading-relaxed text-muted-foreground">
+              Review net output, slippage floor, and exact approvals before signing.
+            </dd>
+          </div>
+          <div className="space-y-0.5">
+            <dt className="font-medium text-foreground">3. Single batch sweep</dt>
+            <dd className="leading-relaxed text-muted-foreground">
+              Consolidate up to {MAX_BATCH_TOKENS} tokens into ETH or USDC in one batch.
+            </dd>
+          </div>
+        </dl>
+
+        <div className="flex items-center gap-2 border-t border-border pt-3 text-[12px] text-muted-foreground sm:text-[12.5px]">
+          <ShieldCheck
+            className="h-3.5 w-3.5 shrink-0 text-success sm:h-4 sm:w-4"
+            aria-hidden="true"
+          />
+          <span>Exact-amount approvals only · Read-only scan requires no signature.</span>
+        </div>
+      </div>
+    </section>
   )
 }

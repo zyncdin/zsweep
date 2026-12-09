@@ -1,4 +1,4 @@
-import { type Address, isAddress } from 'viem'
+import { type Address, type Hex, isAddress } from 'viem'
 
 export const BASE_CHAIN_ID = 8453 as const
 
@@ -44,6 +44,21 @@ export const V4_LIMIT_HOOK_URL =
 export const ZLIMIT_URL = V4_LIMIT_HOOK_URL
 
 export const DEFAULT_DUST_THRESHOLD = 10 as const
+
+// Base Builder Code (ERC-8021) attribution suffix for `bc_ezs8sls6`.
+// Override with `NEXT_PUBLIC_BASE_BUILDER_DATA_SUFFIX` (or set to `off` to disable).
+export const DEFAULT_BASE_BUILDER_DATA_SUFFIX =
+  '0x62635f657a7338736c73360b0080218021802180218021802180218021' as Hex
+
+const HEX_SUFFIX_RE = /^0x(?:[0-9a-fA-F]{2})+$/
+const rawBuilderSuffix = process.env.NEXT_PUBLIC_BASE_BUILDER_DATA_SUFFIX?.trim()
+
+export const BASE_BUILDER_DATA_SUFFIX: Hex | undefined =
+  rawBuilderSuffix === 'off' || rawBuilderSuffix === 'false'
+    ? undefined
+    : rawBuilderSuffix && HEX_SUFFIX_RE.test(rawBuilderSuffix)
+      ? (rawBuilderSuffix as Hex)
+      : DEFAULT_BASE_BUILDER_DATA_SUFFIX
 
 export function getOutputTokenMeta(asset: 'ETH' | 'USDC') {
   if (asset === 'ETH') {

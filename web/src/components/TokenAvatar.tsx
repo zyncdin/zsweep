@@ -4,29 +4,29 @@ import { cn } from '@zyncdin/ui'
 import { type CSSProperties, useState } from 'react'
 
 const ORB_PALETTE = [
-  '#A36EFD',
-  '#1FAE5B',
-  '#2E7CF6',
-  '#0EA5E9',
-  '#F97316',
-  '#EC4899',
-  '#F59E0B',
-  '#10B981',
-  '#84CC16',
-  '#F43F5E',
-  '#14B8A6',
-  '#6366F1',
+  '#8B6CE8',
+  '#2E9E6B',
+  '#3A7BE0',
+  '#2B95C9',
+  '#D97B34',
+  '#C85C8E',
+  '#C9922E',
+  '#279E80',
+  '#6E9E35',
+  '#D15568',
+  '#2A9892',
+  '#5F66D9',
 ] as const
 
 export function getTokenColor(symbol: string): string {
   const upper = symbol.toUpperCase()
-  if (upper === 'DEGEN') return '#A36EFD'
-  if (upper === 'HIGHER') return '#1FAE5B'
-  if (upper === 'TOSHI') return '#2E7CF6'
-  if (upper === 'BRETT') return '#0EA5E9'
-  if (upper === 'AERO') return '#F97316'
+  if (upper === 'DEGEN') return '#8B6CE8'
+  if (upper === 'HIGHER') return '#2E9E6B'
+  if (upper === 'TOSHI') return '#3A7BE0'
+  if (upper === 'BRETT') return '#2B95C9'
+  if (upper === 'AERO') return '#D97B34'
   if (upper === 'USDC') return '#2775CA'
-  if (upper === 'WETH' || upper === 'ETH') return '#6266EA'
+  if (upper === 'WETH' || upper === 'ETH') return '#5F66D9'
   let hash = 0
   for (let i = 0; i < upper.length; i++) {
     hash = (hash * 31 + upper.charCodeAt(i)) | 0
@@ -67,11 +67,13 @@ export function TokenAvatar({
         alt={symbol}
         width={size}
         height={size}
+        loading="lazy"
+        referrerPolicy="no-referrer"
         onError={() => setImgFailed(true)}
         style={{ width: size, height: size, ...style }}
         className={cn(
-          'shrink-0 rounded-full bg-[#10131b] object-cover ring-1 ring-white/10',
-          dimmed && 'grayscale brightness-75',
+          'shrink-0 rounded-full bg-surface-3 object-cover ring-1 ring-border-strong',
+          dimmed && 'grayscale opacity-70',
           className,
         )}
       />
@@ -84,13 +86,13 @@ export function TokenAvatar({
         width: size,
         height: size,
         fontSize: Math.max(9, Math.round(size * 0.34)),
-        background: `radial-gradient(circle at 32% 26%, color-mix(in oklab, ${color} 50%, white), ${color} 52%, color-mix(in oklab, ${color} 62%, black))`,
-        boxShadow: 'inset 0 -2px 5px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.08)',
+        background: `radial-gradient(circle at 32% 26%, color-mix(in oklab, ${color} 42%, white), ${color} 55%, color-mix(in oklab, ${color} 68%, black))`,
+        boxShadow: 'inset 0 -1px 3px rgba(0, 0, 0, 0.25), 0 0 0 1px var(--border-strong)',
         ...style,
       }}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-full font-mono font-semibold tracking-tight text-white/95',
-        dimmed && 'grayscale brightness-75',
+        'num inline-flex shrink-0 items-center justify-center rounded-full font-semibold tracking-tight text-white/95',
+        dimmed && 'grayscale opacity-70',
         className,
       )}
     >
@@ -103,12 +105,10 @@ export function TokenStack({
   items,
   maxVisible = 4,
   size = 28,
-  ringColor = '#10131b',
 }: {
   items: Array<{ id?: string; symbol: string; iconUrl?: string | null }>
   maxVisible?: number
   size?: number
-  ringColor?: string
 }) {
   const counts = new Map<string, number>()
   const visible = items.slice(0, maxVisible).map((item) => {
@@ -125,10 +125,9 @@ export function TokenStack({
         <span
           key={item.stableKey}
           style={{
-            marginLeft: idx === 0 ? 0 : -Math.round(size * 0.32),
-            boxShadow: `0 0 0 2px ${ringColor}`,
+            marginLeft: idx === 0 ? 0 : -Math.round(size * 0.3),
           }}
-          className="inline-flex rounded-full"
+          className="inline-flex rounded-full ring-2 ring-card"
         >
           <TokenAvatar symbol={item.symbol} iconUrl={item.iconUrl} size={size} />
         </span>
@@ -138,11 +137,10 @@ export function TokenStack({
           style={{
             width: size,
             height: size,
-            marginLeft: visible.length === 0 ? 0 : -Math.round(size * 0.32),
-            boxShadow: `0 0 0 2px ${ringColor}`,
-            fontSize: Math.max(9, Math.round(size * 0.36)),
+            marginLeft: visible.length === 0 ? 0 : -Math.round(size * 0.3),
+            fontSize: Math.max(9, Math.round(size * 0.35)),
           }}
-          className="inline-flex shrink-0 items-center justify-center rounded-full bg-[#171b26] font-mono font-semibold text-[#8b93a7]"
+          className="num inline-flex shrink-0 items-center justify-center rounded-full bg-surface-3 font-semibold text-muted-foreground ring-2 ring-card"
         >
           +{overflow}
         </span>

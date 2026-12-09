@@ -23,10 +23,10 @@ interface CachedWindow {
 
 let cachedWindow: CachedWindow | null = null
 
-async function getRecentSweepUsdAmounts(): Promise<number[]> {
+async function getRecentSweepUsdAmounts(): Promise<{ usdAmounts: number[]; complete: boolean }> {
   const now = Date.now()
   if (cachedWindow && cachedWindow.expiresAt > now) {
-    return cachedWindow.usdAmounts
+    return { usdAmounts: cachedWindow.usdAmounts, complete: true }
   }
 
   const latestBlock = await basePublicClient.getBlockNumber()
@@ -53,6 +53,7 @@ async function getRecentSweepUsdAmounts(): Promise<number[]> {
     ),
   ])
 
+  const allSucceeded = logResults.every((outcome) => outcome.status === 'fulfilled')
   const wethPrice = prices.get(WETH_ADDRESS.toLowerCase()) ?? 0
   const usdcPrice = prices.get(USDC_ADDRESS.toLowerCase()) ?? 1
 
@@ -60,6 +61,7 @@ async function getRecentSweepUsdAmounts(): Promise<number[]> {
   for (const outcome of logResults) {
     if (outcome.status !== 'fulfilled') continue
     for (const log of outcome.value) {
+      if (log.removed) continue
       const tokenOut = log.args.tokenOut?.toLowerCase()
       const netOut = log.args.netOut
       if (!tokenOut || typeof netOut !== 'bigint') continue
@@ -76,11 +78,13 @@ async function getRecentSweepUsdAmounts(): Promise<number[]> {
     }
   }
 
-  cachedWindow = {
-    usdAmounts,
-    expiresAt: now + CACHE_TTL_MS,
+  if (allSucceeded) {
+    cachedWindow = {
+      usdAmounts,
+      expiresAt: now + CACHE_TTL_MS,
+    }
   }
-  return usdAmounts
+  return { usdAmounts, complete: allSucceeded }
 }
 
 export async function GET(request: NextRequest) {
@@ -99,7 +103,7 @@ export async function GET(request: NextRequest) {
   const targetUsd = Number.isFinite(rawUsd) && rawUsd > 0 ? rawUsd : null
 
   try {
-    const usdAmounts = await getRecentSweepUsdAmounts()
+    const { usdAmounts, complete } = await getRecentSweepUsdAmounts()
     const todayCount = usdAmounts.length
 
     let topPct: number | null = null
@@ -116,7 +120,7 @@ export async function GET(request: NextRequest) {
     }
 
     return NextResponse.json(payload, {
-      headers: { 'Cache-Control': 'public, max-age=30' },
+      headers: { 'Cache-Control': complete ? 'public, max-age=30' : 'no-store' },
     })
   } catch {
     const fallback: SweepStatsResponse = {
